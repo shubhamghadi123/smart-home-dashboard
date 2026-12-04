@@ -1,0 +1,74 @@
+name: Publish to Docker Hub
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dockerhub-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/smart-home-dashboard
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build the test image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: smart-home-dashboard:test
+
+      - name: Check the dashboard, API, and saved history
+        shell: bash
+        env:
+          SMARTHOME_IMAGE: smart-home-dashboard:test
+        run: |
+          jq '.lights = []' config/config.example.json > config/config.json
+          mkdir -p data
+          export SMARTHOME_USER="$(id -u):$(id -g)"
+          trap 'docker compose logs; docker compose down' EXIT
+          docker compose up -d --no-build --pull never
+          host_port=$(docker compose config --format json | jq -er '.services.dashboard.ports[0].published')
+          dashboard_url="http://127.0.0.1:$host_port"
+          curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 1 \
+            --output "$RUNNER_TEMP/dashboard.html" "$dashboard_url/"
+          cmp frontend/index.html "$RUNNER_TEMP/dashboard.html"
+          curl -fsS "$dashboard_url/api/state" | jq -e '.lights == [] and (.plug | type == "object")'
+          docker compose exec -T dashboard python -c 'import tinytuya'
+          docker compose stop
+          test -s data/energy.json
+          test -s data/meter_energy.json
+
+      - name: Sign in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Publish the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:sha-${{ github.sha }}

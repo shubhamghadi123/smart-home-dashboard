@@ -1,0 +1,12 @@
+# Send only the files the application needs to the builder.
+**
+!server.py
+!backend/*.py
+!backend/requirements.txt
+!config/config.example.json
+!frontend/*.html
+!frontend/*.css
+!frontend/*.js
+!frontend/assets/*.woff2
+!frontend/assets/*.webp
+!frontend/assets/FONT-LICENSE.txt

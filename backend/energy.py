@@ -1,0 +1,352 @@
+"""Local energy history, consumption totals, and chart data."""
+
+import calendar
+import datetime as dt
+import json
+import os
+import threading
+import time
+
+from .settings import ENERGY_FILE, METER_ENERGY_FILE, METER_MANUAL_FILE, PLUG_MANUAL_FILE
+
+
+lock = threading.Lock()
+_manual_mtimes = {}
+
+
+def load_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as file:
+            return json.load(file)
+    except Exception:
+        return default
+
+
+ENERGY = load_json(ENERGY_FILE, {"daily": {}, "hourly": {}, "minutes": []})
+ENERGY.setdefault("hourly", {})
+_last_sample = None  # (ts, watts)
+_min_bucket = None   # [minute_ts, sum, n]
+
+METER_ENERGY = load_json(METER_ENERGY_FILE, {"daily": {}, "hourly": {}, "minutes": [], "last_kwh": None})
+METER_ENERGY.setdefault("hourly", {})
+_meter_min_bucket = None  # [minute_ts, sum, n]
+
+
+HISTORY_SECS = 30 * 86400
+
+
+def _push_minute(store, bucket, watts):
+    """Append completed 1-minute average to store['minutes'] and prune readings older than 30 days. Call with `lock` held."""
+    now = time.time()
+    minute = int(now // 60 * 60)
+    if bucket and bucket[0] != minute:
+        store["minutes"].append([bucket[0], round(bucket[1] / bucket[2], 1)])
+        store["minutes"] = [m for m in store["minutes"] if m[0] > now - HISTORY_SECS]
+        bucket = None
+    if not bucket:
+        bucket = [minute, 0, 0]
+    bucket[1] += watts
+    bucket[2] += 1
+    return bucket
+
+
+def record_power(watts):
+    """Integrate power into Wh per day and hour; keep 30d of per-minute averages."""
+    global _last_sample, _min_bucket
+    now = time.time()
+    with lock:
+        if _last_sample and 0 < now - _last_sample[0] < 120:
+            wh = (watts + _last_sample[1]) / 2 * (now - _last_sample[0]) / 3600
+            now_dt = dt.datetime.now()
+            day = now_dt.date().isoformat()
+            hk = now_dt.strftime("%Y-%m-%dT%H")
+            ENERGY["daily"][day] = ENERGY["daily"].get(day, 0) + wh
+            ENERGY["hourly"][hk] = ENERGY["hourly"].get(hk, 0) + wh
+        _last_sample = (now, watts)
+        _min_bucket = _push_minute(ENERGY, _min_bucket, watts)
+
+
+def record_meter(parsed):
+    """Record energy deltas and freshly measured power from a meter report."""
+    global _meter_min_bucket
+    with lock:
+        kwh = parsed.get("energy_kwh")
+        if kwh is not None:
+            prev = METER_ENERGY.get("last_kwh")
+            if prev is not None and kwh >= prev:
+                delta = (kwh - prev) * 1000
+                now_dt = dt.datetime.now()
+                day = now_dt.date().isoformat()
+                hk = now_dt.strftime("%Y-%m-%dT%H")
+                METER_ENERGY["daily"][day] = METER_ENERGY["daily"].get(day, 0) + delta
+                METER_ENERGY["hourly"][hk] = METER_ENERGY["hourly"].get(hk, 0) + delta
+            METER_ENERGY["last_kwh"] = kwh
+        if parsed.get("power") is not None:
+            _meter_min_bucket = _push_minute(METER_ENERGY, _meter_min_bucket, parsed["power"])
+
+
+def _save_store(store, path):
+    with lock:
+        daily_cutoff = (dt.date.today() - dt.timedelta(days=1825)).isoformat()
+        hourly_cutoff = (dt.date.today() - dt.timedelta(days=365)).isoformat()
+        store["daily"] = {d: v for d, v in store["daily"].items() if d >= daily_cutoff}
+        store["hourly"] = {h: v for h, v in store.get("hourly", {}).items() if h[:10] >= hourly_cutoff}
+        tmp = path.with_suffix(".json.tmp")
+        with tmp.open("w", encoding="utf-8") as file:
+            json.dump(store, file)
+        os.replace(tmp, path)
+
+
+def save_energy():
+    _save_store(ENERGY, ENERGY_FILE)
+
+
+def save_meter_energy():
+    _save_store(METER_ENERGY, METER_ENERGY_FILE)
+
+
+def sync_manual_history(path, store, save_fn):
+    """Load non-zero daily kWh entries from a manual history JSON file when modified."""
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        return
+    if mtime == _manual_mtimes.get(path):
+        return
+    try:
+        with open(path, encoding="utf-8") as file:
+            data = json.load(file)
+        changed = False
+        with lock:
+            for d, kwh in data.items():
+                if d.startswith("_"):
+                    continue
+                try:
+                    dt.date.fromisoformat(d)
+                    val = float(kwh)
+                except Exception:
+                    continue
+                if val > 0:
+                    store["daily"][d] = round(val * 1000, 1)
+                    changed = True
+            _manual_mtimes[path] = mtime
+        if changed:
+            save_fn()
+    except Exception:
+        pass
+
+
+def sync_all_manual_history():
+    sync_manual_history(METER_MANUAL_FILE, METER_ENERGY, save_meter_energy)
+    sync_manual_history(PLUG_MANUAL_FILE, ENERGY, save_energy)
+
+
+def _merge_minutes(store, minute_buckets):
+    """Merge {minute_ts: [sum, count]} into store['minutes'], sorted and pruned to 30 days. Call with `lock` held."""
+    cutoff = time.time() - HISTORY_SECS
+    merged = {m[0]: m[1] for m in store["minutes"] if m[0] > cutoff}
+    for mts, (total, cnt) in minute_buckets.items():
+        if mts > cutoff and cnt > 0:
+            merged[mts] = round(total / cnt, 1)
+    store["minutes"] = [[t, merged[t]] for t in sorted(merged)]
+
+
+def merge_cloud_history(store, daily, hourly, minute_buckets, last_kwh=None):
+    with lock:
+        for day, wh in daily.items():
+            store["daily"][day] = max(store["daily"].get(day, 0), wh)
+        for hour, wh in hourly.items():
+            store["hourly"][hour] = max(store["hourly"].get(hour, 0), wh)
+        if last_kwh is not None and store.get("last_kwh") is None:
+            store["last_kwh"] = last_kwh
+        _merge_minutes(store, minute_buckets)
+
+
+def usage(store=ENERGY):
+    """Energy totals from the dashboard's own log. Call with `lock` held."""
+    today = dt.date.today()
+    end = today.isoformat()
+    daily = {d: wh for d, wh in store["daily"].items() if d <= end}
+    summary = {"since": min(daily, default=None), "coverage": {}}
+    for period, days in (("today", 1), ("week", 7), ("month", 30)):
+        start = (today - dt.timedelta(days=days - 1)).isoformat()
+        readings = [wh for d, wh in daily.items() if d >= start]
+        summary[period] = round(sum(readings), 1)
+        summary["coverage"][period] = len(readings)
+    return summary
+
+
+def _energy_payload(store, bucket, day=None):
+    with lock:
+        today = dt.date.today()
+        days = [(today - dt.timedelta(days=n)).isoformat() for n in range(6, -1, -1)]
+        by_minute = dict(store["minutes"])
+        if bucket:
+            by_minute[bucket[0]] = round(bucket[1] / bucket[2], 1)
+        if day:
+            d0 = dt.date.fromisoformat(day)
+            x0 = dt.datetime(d0.year, d0.month, d0.day).timestamp()
+            x1 = (dt.datetime.combine(d0, dt.time.min) + dt.timedelta(days=1)).timestamp()
+        else:
+            x1 = time.time()
+            x0 = x1 - 86400
+        mins = [[ts, by_minute[ts]] for ts in sorted(by_minute) if x0 <= ts < x1]
+        return {
+            "daily": [[d, round(store["daily"].get(d, 0), 1)] for d in days],
+            "recorded_days": [d for d in days if d in store["daily"]],
+            "minutes": mins,
+            "window": [x0, x1],
+            "day": day,
+        }
+
+
+def energy_payload(day=None):
+    return _energy_payload(ENERGY, _min_bucket, day)
+
+
+def meter_energy_payload(day=None):
+    return _energy_payload(METER_ENERGY, _meter_min_bucket, day)
+
+
+def _hour_label(hour):
+    hour %= 24
+    return f"{hour % 12 or 12}:00 {'AM' if hour < 12 else 'PM'}"
+
+
+def stats_payload(device="plug", view="day", date_str=None, start_str=None, end_str=None):
+    sync_all_manual_history()
+    store = METER_ENERGY if device == "meter" else ENERGY
+    today = dt.date.today()
+    with lock:
+        daily = {d: wh for d, wh in store["daily"].items() if d <= today.isoformat()}
+        hourly = store.get("hourly", {})
+        if view == "range":
+            try:
+                d2 = dt.date.fromisoformat(end_str) if end_str else today
+            except Exception:
+                d2 = today
+            default_start = dt.date.fromordinal(max(1, d2.toordinal() - 6))
+            try:
+                d1 = dt.date.fromisoformat(start_str) if start_str else default_start
+            except ValueError:
+                d1 = default_start
+            if d1 > d2:
+                d1, d2 = d2, d1
+            d2 = min(d2, today)
+            d1 = min(d1, d2)
+            if (d2 - d1).days > 365:
+                d1 = d2 - dt.timedelta(days=365)
+            bars = []
+            cur = d1
+            while cur <= d2:
+                ds = cur.isoformat()
+                bars.append({
+                    "key": ds,
+                    "label": cur.strftime("%b %d").replace(" 0", " "),
+                    "wh": round(daily.get(ds, 0), 1),
+                    "recorded": ds in daily,
+                })
+                cur += dt.timedelta(days=1)
+            mid = d1 + dt.timedelta(days=(d2 - d1).days // 2)
+            fmt = lambda d: d.strftime("%b %d").replace(" 0", " ")
+            return {
+                "view": "range",
+                "start": d1.isoformat(),
+                "end": d2.isoformat(),
+                "title": f"{fmt(d1)} – {fmt(d2)}",
+                "total_wh": round(sum(b["wh"] for b in bars), 1),
+                "has_data": any(b["key"] in daily for b in bars),
+                "bars": bars,
+                "axis": [fmt(d1), fmt(mid), fmt(d2)],
+                "can_next": False,
+            }
+        if view == "month":
+            try:
+                y, m = map(int, (date_str or "").split("-"))
+                if not (1 <= y <= 9999 and 1 <= m <= 12):
+                    raise ValueError
+            except Exception:
+                y, m = today.year, today.month
+            ndays = calendar.monthrange(y, m)[1]
+            bars = []
+            for dn in range(1, ndays + 1):
+                ds = f"{y:04d}-{m:02d}-{dn:02d}"
+                bars.append({
+                    "key": ds,
+                    "label": dt.date(y, m, dn).strftime("%b %d").replace(" 0", " "),
+                    "wh": round(daily.get(ds, 0), 1),
+                    "recorded": ds in daily,
+                })
+            return {
+                "view": "month",
+                "date": f"{y:04d}-{m:02d}",
+                "title": dt.date(y, m, 1).strftime("%b %Y"),
+                "has_data": any(b["key"] in daily for b in bars),
+                "total_wh": round(sum(b["wh"] for b in bars), 1),
+                "bars": bars,
+                "axis": ["1", str(ndays // 2), str(ndays)],
+                "can_next": (y, m) < (today.year, today.month),
+            }
+        if view == "year":
+            try:
+                y = int(date_str)
+                if not 1 <= y <= 9999:
+                    raise ValueError("Invalid year")
+            except Exception:
+                y = today.year
+            bars = []
+            for m in range(1, 13):
+                prefix = f"{y:04d}-{m:02d}-"
+                wh = round(sum(v for k, v in daily.items() if k.startswith(prefix)), 1)
+                bars.append({
+                    "key": f"{y:04d}-{m:02d}",
+                    "label": dt.date(y, m, 1).strftime("%b %Y"),
+                    "wh": wh,
+                    "recorded": any(key.startswith(prefix) for key in daily),
+                })
+            return {
+                "view": "year",
+                "date": f"{y:04d}",
+                "title": f"{y:04d}",
+                "has_data": any(key.startswith(f"{y:04d}-") for key in daily),
+                "total_wh": round(sum(b["wh"] for b in bars), 1),
+                "bars": bars,
+                "axis": ["Jan", "Jun", "Dec"],
+                "can_next": y < today.year,
+            }
+        try:
+            d = dt.date.fromisoformat(date_str) if date_str else today
+        except Exception:
+            d = today
+        ds = d.isoformat()
+        bars = []
+        for h in range(24):
+            hk = f"{ds}T{h:02d}"
+            bars.append({
+                "key": f"{h:02d}",
+                "label": f"{_hour_label(h)} – {_hour_label(h + 1)}",
+                "wh": round(hourly.get(hk, 0), 1),
+                "recorded": hk in hourly,
+            })
+        hourly_sum = round(sum(b["wh"] for b in bars), 1)
+        total_wh = round(daily.get(ds, hourly_sum), 1)
+        return {
+            "view": "day",
+            "date": ds,
+            "title": d.strftime("%b %d").replace(" 0", " "),
+            "total_wh": total_wh,
+            "has_data": ds in daily or any(key.startswith(ds + "T") for key in hourly),
+            "bars": bars,
+            "axis": [_hour_label(h) for h in (0, 12, 24)],
+            "can_next": d < today,
+        }
+
+
+def usage_summary():
+    sync_all_manual_history()
+    with lock:
+        return {
+            "today_wh": round(ENERGY["daily"].get(dt.date.today().isoformat(), 0), 1),
+            "usage": usage(),
+            "meter_usage": usage(METER_ENERGY),
+        }

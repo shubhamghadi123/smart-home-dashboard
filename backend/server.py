@@ -1,0 +1,103 @@
+"""Serve the dashboard and its JSON API."""
+
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+from . import devices, energy
+from .settings import CFG, FRONTEND_DIR
+
+
+FRONTEND_FILES = {
+    "index.html": "text/html; charset=utf-8",
+    "styles.css": "text/css; charset=utf-8",
+    "app.js": "text/javascript; charset=utf-8",
+    "theme.js": "text/javascript; charset=utf-8",
+    "charts.js": "text/javascript; charset=utf-8",
+    "ui.js": "text/javascript; charset=utf-8",
+    "assets/instrument-sans.woff2": "font/woff2",
+    "assets/rooms.webp": "image/webp",
+    "assets/FONT-LICENSE.txt": "text/plain; charset=utf-8",
+}
+
+
+class DashboardHandler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, obj=None, body=None, ctype="application/json"):
+        data = body if body is not None else json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 100_000:
+            raise ValueError("body too large")
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        path = url.path
+        asset = "index.html" if path == "/" else path.removeprefix("/")
+        if asset in FRONTEND_FILES:
+            try:
+                content = (FRONTEND_DIR / asset).read_bytes()
+            except FileNotFoundError:
+                return self.send(404, {"error": "not found"})
+            return self.send(200, body=content, ctype=FRONTEND_FILES[asset])
+
+        qs = parse_qs(url.query)
+        if path == "/api/state":
+            return self.send(200, {**devices.snapshot(), **energy.usage_summary()})
+        if path in ("/api/energy", "/api/meter/energy"):
+            energy.sync_all_manual_history()
+            day = qs.get("day", [None])[0]
+            payload = energy.energy_payload if path == "/api/energy" else energy.meter_energy_payload
+            try:
+                result = payload(day)
+            except (ValueError, OverflowError, OSError):
+                return self.send(400, {"error": "Use a calendar date in YYYY-MM-DD format."})
+            return self.send(200, result)
+        if path == "/api/stats":
+            return self.send(200, energy.stats_payload(
+                qs.get("device", ["plug"])[0],
+                qs.get("view", ["day"])[0],
+                qs.get("date", [None])[0],
+                qs.get("start", [None])[0],
+                qs.get("end", [None])[0],
+            ))
+        self.send(404, {"error": "not found"})
+
+    def do_POST(self):
+        if urlparse(self.path).path != "/api/control":
+            return self.send(404, {"error": "not found"})
+        try:
+            body = self.body()
+            warnings = devices.apply(str(body["target"]), dict(body.get("action", {})))
+        except Exception as exc:
+            return self.send(400, {"error": str(exc)})
+        self.send(200, {"ok": True, **({"warnings": warnings} if warnings else {})})
+
+
+def main():
+    port = int(CFG.get("port", 8080))
+    with ThreadingHTTPServer(("0.0.0.0", port), DashboardHandler) as server:
+        energy.sync_all_manual_history()
+        devices.start_polling()
+        print(f"Dashboard running on http://localhost:{server.server_port}  (Ctrl+C to stop)", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            energy.save_energy()
+            energy.save_meter_energy()
+
+
+if __name__ == "__main__":
+    main()

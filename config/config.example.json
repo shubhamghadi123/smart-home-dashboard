@@ -1,0 +1,32 @@
+{
+  "port": 8080,
+  "lights": [
+    {
+      "name": "Living Room Light",
+      "ip": "192.168.0.51"
+    },
+    {
+      "name": "Bedroom Light",
+      "ip": "192.168.0.52"
+    }
+  ],
+  "plug": {
+    "name": "PC Socket",
+    "ip": "192.168.0.53",
+    "id": "",
+    "key": "",
+    "version": 3.5
+  },
+  "meter": {
+    "name": "AC Meter",
+    "ip": "192.168.0.54",
+    "id": "",
+    "key": "",
+    "version": 3.5
+  },
+  "tuya_cloud": {
+    "region": "in",
+    "api_key": "",
+    "api_secret": ""
+  }
+}

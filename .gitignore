@@ -1,0 +1,45 @@
+# Private device settings, backups, and recorded energy history
+/config/config.json
+/config/config.json.*
+/data/
+
+# Settings and energy history from older installations
+/config.json
+/config.json.*
+/energy.json
+/energy.json.*
+/meter_energy.json
+/meter_energy.json.*
+/meter_manual_history.json
+/meter_manual_history.json.*
+/plug_manual_history.json
+/plug_manual_history.json.*
+
+# Local environment variables
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local Claude settings and installed skills
+.claude/settings.local.json
+.claude/skills/
+
+# Impeccable runtime folders and machine-local settings
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/config.local.json

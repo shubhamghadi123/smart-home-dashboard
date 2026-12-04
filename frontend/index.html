@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="Room lighting, live power and electricity history for your home.">
+  <meta name="theme-color" content="#f5f4ec">
+  <meta name="color-scheme" content="light dark">
+  <title>Home Overview · SmartHome</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f2d478'/%3E%3Cpath d='m5 14 11-9 11 9v12H5zM12 26v-8m5 8V14m5 12v-6' fill='none' stroke='%23232c26' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="/assets/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3z"/><path d="M8 20v-6m4 6v-9m4 9v-5"/></symbol>
+    <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="8" rx="1.4"/><rect x="14" y="3" width="7" height="5" rx="1.4"/><rect x="3" y="15" width="7" height="6" rx="1.4"/><rect x="14" y="12" width="7" height="9" rx="1.4"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M8.5 15.5a6 6 0 1 1 7 0c-.7.6-1 1.3-1 2.5h-5c0-1.2-.3-1.9-1-2.5Z"/><path d="M10 21h4"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M8 3v5m8-5v5M5 8h14v2a7 7 0 0 1-14 0zM12 17v4"/></symbol>
+    <symbol id="i-meter" viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M7.5 10a4.5 4.5 0 0 1 9 0m-4.5 1 2-4M8 16h2m4 0h2"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.8 2 4 14h7l-.8 8L20 10h-7z"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h2m4 0h2"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14a8 8 0 0 1-10-10 8.5 8.5 0 1 0 10 10Z"/></symbol>
+    <symbol id="i-sofa" viewBox="0 0 24 24"><path d="M5 12V9a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M6 18v2m12-2v2"/><path d="M3 12a2 2 0 0 1 4 0v1.5h10V12a2 2 0 0 1 4 0v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 19V7m18 12v-6a2 2 0 0 0-2-2H3m0 5h18M6 11V8h4a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-net" viewBox="0 0 24 24"><path d="M3 8.5a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0m-9 3.5a4.5 4.5 0 0 1 6 0"/><circle cx="12" cy="19" r="1"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.2"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 20h17M6 16v-4m4 4V6m4 10v-7m4 7V4"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h5m5 0h6M4 17h9m5 0h2"/><circle cx="11.5" cy="6" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+  </defs></svg>
+  <a class="skip-link" href="#workspace">Skip to dashboard</a>
+  <div class="shell">
+    <aside class="rail">
+      <div class="brand"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-home"></use></svg></span>SmartHome</div>
+      <nav class="tabs" role="tablist" aria-label="Dashboard sections" aria-orientation="vertical">
+        <button id="tab-overview" role="tab" aria-controls="p-overview" aria-selected="true" tabindex="0"><svg class="icon" aria-hidden="true"><use href="#i-overview"></use></svg><span>Overview</span></button>
+        <button id="tab-lights" role="tab" aria-controls="p-lights" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-bulb"></use></svg><span>Lights</span></button>
+        <button id="tab-plug" role="tab" aria-controls="p-plug" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-plug"></use></svg><span>PC Socket</span></button>
+        <button id="tab-meter" role="tab" aria-controls="p-meter" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-meter"></use></svg><span>AC Meter</span></button>
+      </nav>
+      <div class="rail-foot">
+        <div id="connection" class="connection" data-state="pending" role="status"><i></i><span data-full>Connecting</span><span data-short>Connecting</span></div>
+        <button type="button" id="themeSwitch" class="theme-switch" role="switch" aria-label="Dark mode" aria-checked="false"><svg class="icon" aria-hidden="true"><use href="#i-moon"></use></svg><span>Dark mode</span><i class="track" aria-hidden="true"></i></button>
+      </div>
+    </aside>
+    <main id="workspace" tabindex="-1">
+      <div id="connectionNotice" class="notice connection-notice" role="status" hidden><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg><span>Connection lost. Live controls will return when the server reconnects.</span><button id="retryState" type="button" class="text-btn">Retry</button></div>
+      <section id="p-overview" role="tabpanel" aria-labelledby="tab-overview">
+        <header class="page-head overview-head">
+          <h1>Home Overview</h1>
+          <div class="overview-status"><p id="overviewSummary">Connecting to your devices…</p><button id="overviewRetry" class="text-btn" type="button" hidden>Retry</button></div>
+          <time id="today" class="date">
+            <span class="calendar-date"><svg class="icon" aria-hidden="true"><use href="#i-calendar"></use></svg><span id="todayDate"></span></span>
+            <span id="todayClock"></span>
+          </time>
+        </header>
+        <div class="overview-grid">
+          <section class="panel room-panel" aria-labelledby="roomHeading">
+            <div class="panel-head"><h2 id="roomHeading">Room lighting</h2><div class="mini-group" aria-label="All lights"><button data-all="on" type="button" disabled>All on</button><button data-all="off" type="button" disabled>All off</button></div></div>
+            <div class="room-plate"><img src="/assets/rooms.webp" alt="" width="1200" height="480" fetchpriority="high"></div>
+            <div id="roomList"><p class="empty-inline">Waiting for room states…</p></div>
+          </section>
+          <section class="power-card" aria-labelledby="powerHeading">
+            <div class="power-head"><h2 id="powerHeading">Power now</h2><span class="power-symbol"><svg class="icon" aria-hidden="true"><use href="#i-bolt"></use></svg></span></div>
+            <div class="power-value"><span id="totalWatts">—</span><small>W</small></div>
+            <p id="powerCoverage" class="coverage">Waiting for readings</p>
+            <div id="powerSources"></div>
+          </section>
+        </div>
+        <section class="panel week-panel" aria-labelledby="weekHeading">
+          <div class="panel-head"><h2 id="weekHeading">Energy history</h2><div id="weekDevices" class="segmented" role="group" aria-label="History device"><button data-device="plug" aria-pressed="true">PC Socket</button><button data-device="meter" aria-pressed="false">AC Meter</button></div></div>
+          <div id="weekContent" class="week-content"><p class="empty-inline">Loading the past seven days…</p></div>
+          <div class="panel-foot"><span id="weekPeriod">Past 7 days</span><button class="text-btn" id="weekOpen">View energy details <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></button></div>
+        </section>
+      </section>
+      <section id="p-lights" role="tabpanel" aria-labelledby="tab-lights" hidden>
+        <header class="page-head"><div><h1>Lights</h1><p id="lightsSummary">Room lighting controls</p></div><div class="mini-group" aria-label="All lights"><button data-all="on" disabled>All on</button><button data-all="off" disabled>All off</button></div></header>
+        <div id="lightCards" class="light-grid"><p class="empty-inline">Waiting for room states…</p></div>
+      </section>
+      <section id="p-plug" role="tabpanel" aria-labelledby="tab-plug" hidden>
+        <header class="page-head"><div><h1 id="plugName">PC Socket</h1><p id="plugSubtitle">Power and energy</p></div></header>
+        <div id="plugDetail"></div>
+      </section>
+      <section id="p-meter" role="tabpanel" aria-labelledby="tab-meter" hidden>
+        <header class="page-head"><div><h1 id="meterName">AC Meter</h1><p id="meterSubtitle">Power and energy</p></div></header>
+        <div id="meterDetail"></div>
+      </section>
+    </main>
+  </div>
+  <dialog id="plugConfirm" aria-labelledby="plugConfirmTitle">
+    <h2 id="plugConfirmTitle">Turn off PC Socket?</h2>
+    <p>Anything connected to this socket will lose power.</p>
+    <div class="dialog-actions"><button type="button" id="plugCancel" class="button" autofocus>Cancel</button><button type="button" id="plugConfirmOff" class="button danger">Turn off</button></div>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden><span id="toastText"></span><button type="button" id="toastClose" aria-label="Dismiss message"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></div>
+</body>
+</html>
