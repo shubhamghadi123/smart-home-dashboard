@@ -85,7 +85,7 @@ def record_meter(parsed):
             _meter_min_bucket = _push_minute(METER_ENERGY, _meter_min_bucket, parsed["power"])
 
 
-def _save_store(store, path):
+def _save_store(store, path, checkpoint=None):
     with lock:
         daily_cutoff = (dt.date.today() - dt.timedelta(days=1825)).isoformat()
         hourly_cutoff = (dt.date.today() - dt.timedelta(days=365)).isoformat()
@@ -93,16 +93,18 @@ def _save_store(store, path):
         store["hourly"] = {h: v for h, v in store.get("hourly", {}).items() if h[:10] >= hourly_cutoff}
         tmp = path.with_suffix(".json.tmp")
         with tmp.open("w", encoding="utf-8") as file:
-            json.dump(store, file)
+            json.dump(store if checkpoint is None else {**store, "cloud_history": checkpoint}, file)
         os.replace(tmp, path)
+        if checkpoint is not None:
+            store["cloud_history"] = checkpoint
 
 
-def save_energy():
-    _save_store(ENERGY, ENERGY_FILE)
+def save_energy(checkpoint=None):
+    _save_store(ENERGY, ENERGY_FILE, checkpoint)
 
 
-def save_meter_energy():
-    _save_store(METER_ENERGY, METER_ENERGY_FILE)
+def save_meter_energy(checkpoint=None):
+    _save_store(METER_ENERGY, METER_ENERGY_FILE, checkpoint)
 
 
 def sync_manual_history(path, store, save_fn):
@@ -151,14 +153,17 @@ def _merge_minutes(store, minute_buckets):
     store["minutes"] = [[t, merged[t]] for t in sorted(merged)]
 
 
-def merge_cloud_history(store, daily, hourly, minute_buckets, last_kwh=None):
+def merge_cloud_history(store, daily, hourly, minute_buckets, hour_at_cutoff):
     with lock:
-        for day, wh in daily.items():
-            store["daily"][day] = max(store["daily"].get(day, 0), wh)
         for hour, wh in hourly.items():
-            store["hourly"][hour] = max(store["hourly"].get(hour, 0), wh)
-        if last_kwh is not None and store.get("last_kwh") is None:
-            store["last_kwh"] = last_kwh
+            existing = store["hourly"].get(hour, 0)
+            if hour == hour_at_cutoff[0]:
+                # Live polling continues while the historical pages are downloaded.
+                wh += max(0, existing - hour_at_cutoff[1])
+            store["hourly"][hour] = max(existing, wh)
+        for day, wh in daily.items():
+            known_hours = sum(store["hourly"].get(f"{day}T{h:02d}", 0) for h in range(24))
+            store["daily"][day] = max(store["daily"].get(day, 0), wh, known_hours)
         _merge_minutes(store, minute_buckets)
 
 

@@ -1,14 +1,15 @@
 """Local device control, telemetry, and background polling."""
 
-import base64
 import datetime as dt
 import json
+import logging
 import socket
 import threading
 import time
 
 from . import energy
 from .settings import CFG
+from .tuya_history import decode_phase_a, history_days
 
 try:
     import tinytuya
@@ -150,17 +151,6 @@ def plug_base():
 
 
 # ---------------------------------------------------------------- Tuya energy meter (TCP 6668)
-def decode_phase_a(b64):
-    raw = base64.b64decode(b64)
-    if len(raw) < 8:
-        return {}
-    return {
-        "voltage": round(int.from_bytes(raw[0:2], "big") / 10, 1),
-        "current": round(int.from_bytes(raw[2:5], "big") / 1000, 3),
-        "power": int.from_bytes(raw[5:8], "big"),
-    }
-
-
 class Meter:
     def __init__(self, c):
         self.c = c
@@ -364,78 +354,44 @@ def make_cloud():
     )
 
 
-def sync_cloud_history(cloud):
-    now = time.time()
-    cutoff = now - energy.HISTORY_SECS
-    if METER.configured():
-        try:
-            res = cloud.getdevicelog(METER.c["id"], start=-7, end=0, evtype="7")
-            logs = sorted((res or {}).get("result", {}).get("logs") or [], key=lambda x: x.get("event_time", 0))
-            daily = {}
-            hourly = {}
-            min_b = {}
-            prev_kwh_raw = None
-            latest_kwh_raw = None
-            for l in logs:
-                code = l.get("code")
-                ts = (l.get("event_time") or 0) / 1000
-                if code == "forward_energy_total":
-                    val = int(l["value"])
-                    if prev_kwh_raw is not None and val > prev_kwh_raw:
-                        delta = (val - prev_kwh_raw) * 10
-                        ldt = dt.datetime.fromtimestamp(ts)
-                        day = ldt.date().isoformat()
-                        hk = ldt.strftime("%Y-%m-%dT%H")
-                        daily[day] = daily.get(day, 0) + delta
-                        hourly[hk] = hourly.get(hk, 0) + delta
-                    prev_kwh_raw = val
-                    latest_kwh_raw = val
-                elif code == "phase_a" and ts > cutoff:
-                    p = decode_phase_a(l["value"]).get("power")
-                    if p is not None:
-                        mts = int(ts // 60 * 60)
-                        b = min_b.setdefault(mts, [0, 0])
-                        b[0] += p
-                        b[1] += 1
-            last_kwh = latest_kwh_raw / 100 if latest_kwh_raw is not None else None
-            energy.merge_cloud_history(energy.METER_ENERGY, daily, hourly, min_b, last_kwh)
-            energy.save_meter_energy()
-        except Exception:
-            pass
+def sync_cloud_history(cloud, device):
+    if device == "meter":
+        store, save = energy.METER_ENERGY, energy.save_meter_energy
+    else:
+        store, save = energy.ENERGY, energy.save_energy
+    with energy.lock:
+        checkpoint = store.get("cloud_history") or {}
+        end_ms = int((time.time() + cloud.server_time_offset) * 1000)
+        hour = dt.datetime.fromtimestamp(end_ms / 1000).strftime("%Y-%m-%dT%H")
+        hour_at_cutoff = (hour, store["hourly"].get(hour, 0))
+    for daily, hourly, minutes, progress in history_days(cloud, device, CFG[device]["id"], checkpoint, end_ms):
+        energy.merge_cloud_history(store, daily, hourly, minutes, hour_at_cutoff)
+        save(progress)
 
-    if PLUG.configured():
+
+def poll_cloud_history(device):
+    if not (CFG.get(device) or {}).get("id"):
+        return
+    while True:
         try:
-            res = cloud.getdevicelog(CFG["plug"]["id"], start=-7, end=0, evtype="7")
-            logs = sorted((res or {}).get("result", {}).get("logs") or [], key=lambda x: x.get("event_time", 0))
-            daily = {}
-            hourly = {}
-            min_b = {}
-            for l in logs:
-                code = l.get("code")
-                ts = (l.get("event_time") or 0) / 1000
-                if code == "add_ele":
-                    ldt = dt.datetime.fromtimestamp(ts)
-                    day = ldt.date().isoformat()
-                    hk = ldt.strftime("%Y-%m-%dT%H")
-                    val = int(l["value"])
-                    daily[day] = daily.get(day, 0) + val
-                    hourly[hk] = hourly.get(hk, 0) + val
-                elif code == "cur_power" and ts > cutoff:
-                    mts = int(ts // 60 * 60)
-                    b = min_b.setdefault(mts, [0, 0])
-                    b[0] += int(l["value"]) / 10
-                    b[1] += 1
-            energy.merge_cloud_history(energy.ENERGY, daily, hourly, min_b)
-            energy.save_energy()
-        except Exception:
-            pass
+            cloud = make_cloud()
+            if cloud is None:
+                return
+            sync_cloud_history(cloud, device)
+        except Exception as exc:
+            logging.warning("%s energy history sync failed (%s); retrying in 5 minutes", device, exc)
+            time.sleep(300)
+        else:
+            print(f"Tuya energy history refreshed for {device}", flush=True)
+            time.sleep(6 * 3600)
 
 
 def poll_meter_cloud_loop():
-    cloud = make_cloud()
-    if cloud is None or not METER.configured():
+    if not METER.configured():
         return
-    sync_cloud_history(cloud)
+    cloud = make_cloud()
+    if cloud is None:
+        return
     last_cloud = 0
     last_save = time.time()
     while True:
@@ -471,3 +427,5 @@ def start_polling():
     STATE["meter"] = meter_base()
     for poll in (poll_lights_loop, poll_plug_loop, poll_meter_loop, poll_meter_cloud_loop):
         threading.Thread(target=poll, daemon=True).start()
+    for device in ("plug", "meter"):
+        threading.Thread(target=poll_cloud_history, args=(device,), daemon=True).start()

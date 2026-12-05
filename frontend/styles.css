@@ -208,7 +208,7 @@ button:disabled { opacity: .49; }
 .week-content>.chart-empty:only-child { grid-column: 1/-1; }
 .week-content .chart-empty { min-height: var(--bar-height); padding: 6px 10px; font-size: .84rem; }
 .light-grid,.device-summary,.device-charts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; align-items: stretch; }
-.light-card { display: flex; flex-direction: column; }
+.light-card { display: flex; flex-direction: column; align-self: start; }
 .light-body { flex: 1; }
 .light-head { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 21px 23px; }
 .light-head h2 { font-size: 1.27rem; overflow-wrap: anywhere; }
