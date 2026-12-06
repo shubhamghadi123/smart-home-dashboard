@@ -1,13 +1,14 @@
 """Project paths and local device configuration."""
 
 import json
+import os
 import re
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = ROOT / "frontend"
-CONFIG_FILE = ROOT / "config" / "config.json"
+CONFIG_FILE = Path(os.environ.get("SMARTHOME_CONFIG") or (ROOT / "config" / "config.json"))
 DATA_DIR = ROOT / "data"
 ENERGY_FILE = DATA_DIR / "energy.json"
 METER_ENERGY_FILE = DATA_DIR / "meter_energy.json"

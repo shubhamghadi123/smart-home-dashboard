@@ -1,12 +1,17 @@
 import datetime as dt
 import io
 import json
+import os
 import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
 from unittest import mock
+
+_ROOT = Path(__file__).resolve().parent.parent
+if not (_ROOT / "config" / "config.json").is_file():
+    os.environ.setdefault("SMARTHOME_CONFIG", str(_ROOT / "config" / "config.example.json"))
 
 from backend import devices, energy, server, settings
 
