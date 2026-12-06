@@ -10,13 +10,22 @@
       "ip": "192.168.0.52"
     }
   ],
-  "plug": {
-    "name": "PC Socket",
-    "ip": "192.168.0.53",
-    "id": "",
-    "key": "",
-    "version": 3.5
-  },
+  "plug": [
+    {
+      "name": "PC Socket",
+      "ip": "192.168.0.53",
+      "id": "",
+      "key": "",
+      "version": 3.5
+    },
+    {
+      "name": "Geyser Socket",
+      "ip": "192.168.0.55",
+      "id": "",
+      "key": "",
+      "version": 3.5
+    }
+  ],
   "meter": {
     "name": "AC Meter",
     "ip": "192.168.0.54",

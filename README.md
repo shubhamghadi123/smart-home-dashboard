@@ -1,6 +1,6 @@
 # Smart Home Dashboard
 
-Control WiZ lights and a Tuya plug and monitor electricity use from a browser on your home network.
+Control WiZ lights and Tuya smart sockets (PC Socket and Geyser Socket) and monitor electricity use from a browser on your home network.
 
 ## Run with Docker
 

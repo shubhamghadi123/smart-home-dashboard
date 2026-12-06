@@ -7,7 +7,15 @@ import os
 import threading
 import time
 
-from .settings import ENERGY_FILE, METER_ENERGY_FILE, METER_MANUAL_FILE, PLUG_MANUAL_FILE
+from .settings import (
+    ENERGY_FILE,
+    METER_ENERGY_FILE,
+    METER_MANUAL_FILE,
+    PLUG_MANUAL_FILE,
+    plug_configs,
+    plug_energy_file,
+    plug_manual_file,
+)
 
 
 lock = threading.Lock()
@@ -22,17 +30,53 @@ def load_json(path, default):
         return default
 
 
-ENERGY = load_json(ENERGY_FILE, {"daily": {}, "hourly": {}, "minutes": []})
-ENERGY.setdefault("hourly", {})
-_last_sample = None  # (ts, watts)
-_min_bucket = None   # [minute_ts, sum, n]
-
-METER_ENERGY = load_json(METER_ENERGY_FILE, {"daily": {}, "hourly": {}, "minutes": [], "last_kwh": None})
-METER_ENERGY.setdefault("hourly", {})
-_meter_min_bucket = None  # [minute_ts, sum, n]
-
-
 HISTORY_SECS = 30 * 86400
+METER_MAX_GAP_SECS = 900  # skip stale catch-up deltas after >15m downtime; cloud history fills missed hours
+MAX_POWER_WATTS = 25_000
+
+
+def _sanitize_minutes(store):
+    """Discard malformed or out-of-range minute power readings."""
+    store["minutes"] = [
+        m
+        for m in store.get("minutes", [])
+        if isinstance(m, list)
+        and len(m) == 2
+        and isinstance(m[1], (int, float))
+        and 0 <= m[1] <= MAX_POWER_WATTS
+    ]
+
+
+def _new_plug_entry(energy_file, manual_file):
+    store = load_json(energy_file, {"daily": {}, "hourly": {}, "minutes": []})
+    store.setdefault("daily", {})
+    store.setdefault("hourly", {})
+    store.setdefault("minutes", [])
+    _sanitize_minutes(store)
+    return {
+        "store": store,
+        "file": energy_file,
+        "manual_file": manual_file,
+        "last_sample": None,
+        "min_bucket": None,
+    }
+
+
+PLUG_STORES = [
+    _new_plug_entry(plug_energy_file(i, cfg_item), plug_manual_file(i, cfg_item))
+    for i, cfg_item in enumerate(plug_configs())
+]
+_DEFAULT_PLUG_ENTRY = PLUG_STORES[0] if PLUG_STORES else _new_plug_entry(ENERGY_FILE, PLUG_MANUAL_FILE)
+ENERGY = _DEFAULT_PLUG_ENTRY["store"]
+
+METER_ENERGY = load_json(
+    METER_ENERGY_FILE,
+    {"daily": {}, "hourly": {}, "minutes": [], "last_kwh": None, "last_kwh_ts": None},
+)
+METER_ENERGY.setdefault("hourly", {})
+METER_ENERGY.setdefault("minutes", [])
+_sanitize_minutes(METER_ENERGY)
+_meter_min_bucket = None  # [minute_ts, sum, n]
 
 
 def _push_minute(store, bucket, watts):
@@ -50,39 +94,65 @@ def _push_minute(store, bucket, watts):
     return bucket
 
 
-def record_power(watts):
+def parse_plug_index(device):
+    """Return the plug index for 'plug' or 'plug:<n>', or None for other devices."""
+    if device == "plug":
+        return 0
+    if isinstance(device, str) and device.startswith("plug:"):
+        suffix = device.removeprefix("plug:")
+        if suffix.isdigit():
+            return int(suffix)
+    return None
+
+
+def _plug_entry(index=0):
+    if 0 <= index < len(PLUG_STORES):
+        return PLUG_STORES[index]
+    return _DEFAULT_PLUG_ENTRY
+
+
+def record_power(watts, index=0):
     """Integrate power into Wh per day and hour; keep 30d of per-minute averages."""
-    global _last_sample, _min_bucket
+    if watts is None or not (0 <= watts <= MAX_POWER_WATTS):
+        return
+    entry = _plug_entry(index)
+    store = entry["store"]
     now = time.time()
     with lock:
-        if _last_sample and 0 < now - _last_sample[0] < 120:
-            wh = (watts + _last_sample[1]) / 2 * (now - _last_sample[0]) / 3600
+        last_sample = entry["last_sample"]
+        if last_sample and 0 < now - last_sample[0] < 120:
+            wh = (watts + last_sample[1]) / 2 * (now - last_sample[0]) / 3600
             now_dt = dt.datetime.now()
             day = now_dt.date().isoformat()
             hk = now_dt.strftime("%Y-%m-%dT%H")
-            ENERGY["daily"][day] = ENERGY["daily"].get(day, 0) + wh
-            ENERGY["hourly"][hk] = ENERGY["hourly"].get(hk, 0) + wh
-        _last_sample = (now, watts)
-        _min_bucket = _push_minute(ENERGY, _min_bucket, watts)
+            store["daily"][day] = store["daily"].get(day, 0) + wh
+            store["hourly"][hk] = store["hourly"].get(hk, 0) + wh
+        entry["last_sample"] = (now, watts)
+        entry["min_bucket"] = _push_minute(store, entry["min_bucket"], watts)
 
 
 def record_meter(parsed):
     """Record energy deltas and freshly measured power from a meter report."""
     global _meter_min_bucket
+    now = time.time()
     with lock:
         kwh = parsed.get("energy_kwh")
         if kwh is not None:
             prev = METER_ENERGY.get("last_kwh")
-            if prev is not None and kwh >= prev:
-                delta = (kwh - prev) * 1000
-                now_dt = dt.datetime.now()
-                day = now_dt.date().isoformat()
-                hk = now_dt.strftime("%Y-%m-%dT%H")
-                METER_ENERGY["daily"][day] = METER_ENERGY["daily"].get(day, 0) + delta
-                METER_ENERGY["hourly"][hk] = METER_ENERGY["hourly"].get(hk, 0) + delta
+            prev_ts = METER_ENERGY.get("last_kwh_ts")
+            if prev is not None and prev_ts is not None and 0 <= now - prev_ts <= METER_MAX_GAP_SECS and kwh >= prev:
+                delta = round((kwh - prev) * 1000, 1)
+                if delta > 0:
+                    now_dt = dt.datetime.fromtimestamp(now)
+                    day = now_dt.date().isoformat()
+                    hk = now_dt.strftime("%Y-%m-%dT%H")
+                    METER_ENERGY["daily"][day] = round(METER_ENERGY["daily"].get(day, 0) + delta, 1)
+                    METER_ENERGY["hourly"][hk] = round(METER_ENERGY["hourly"].get(hk, 0) + delta, 1)
             METER_ENERGY["last_kwh"] = kwh
-        if parsed.get("power") is not None:
-            _meter_min_bucket = _push_minute(METER_ENERGY, _meter_min_bucket, parsed["power"])
+            METER_ENERGY["last_kwh_ts"] = now
+        power = parsed.get("power")
+        if power is not None and 0 <= power <= MAX_POWER_WATTS:
+            _meter_min_bucket = _push_minute(METER_ENERGY, _meter_min_bucket, power)
 
 
 def _save_store(store, path, checkpoint=None):
@@ -99,12 +169,27 @@ def _save_store(store, path, checkpoint=None):
             store["cloud_history"] = checkpoint
 
 
-def save_energy(checkpoint=None):
-    _save_store(ENERGY, ENERGY_FILE, checkpoint)
+def save_energy(checkpoint=None, index=0):
+    entry = _plug_entry(index)
+    _save_store(entry["store"], entry["file"], checkpoint)
+
+
+def save_all_plug_energy():
+    if not PLUG_STORES:
+        _save_store(_DEFAULT_PLUG_ENTRY["store"], _DEFAULT_PLUG_ENTRY["file"])
+        return
+    for entry in PLUG_STORES:
+        _save_store(entry["store"], entry["file"])
 
 
 def save_meter_energy(checkpoint=None):
     _save_store(METER_ENERGY, METER_ENERGY_FILE, checkpoint)
+
+
+def plug_store(index=0):
+    """Return (store, save_fn) for a plug index."""
+    entry = _plug_entry(index)
+    return entry["store"], (lambda checkpoint=None, i=index: save_energy(checkpoint, index=i))
 
 
 def sync_manual_history(path, store, save_fn):
@@ -140,16 +225,26 @@ def sync_manual_history(path, store, save_fn):
 
 def sync_all_manual_history():
     sync_manual_history(METER_MANUAL_FILE, METER_ENERGY, save_meter_energy)
-    sync_manual_history(PLUG_MANUAL_FILE, ENERGY, save_energy)
+    if not PLUG_STORES:
+        sync_manual_history(PLUG_MANUAL_FILE, ENERGY, save_energy)
+        return
+    for i, entry in enumerate(PLUG_STORES):
+        sync_manual_history(
+            entry["manual_file"],
+            entry["store"],
+            lambda checkpoint=None, idx=i: save_energy(checkpoint, index=idx),
+        )
 
 
 def _merge_minutes(store, minute_buckets):
     """Merge {minute_ts: [sum, count]} into store['minutes'], sorted and pruned to 30 days. Call with `lock` held."""
     cutoff = time.time() - HISTORY_SECS
-    merged = {m[0]: m[1] for m in store["minutes"] if m[0] > cutoff}
+    merged = {m[0]: m[1] for m in store["minutes"] if m[0] > cutoff and 0 <= m[1] <= MAX_POWER_WATTS}
     for mts, (total, cnt) in minute_buckets.items():
         if mts > cutoff and cnt > 0:
-            merged[mts] = round(total / cnt, 1)
+            avg = round(total / cnt, 1)
+            if 0 <= avg <= MAX_POWER_WATTS:
+                merged[mts] = avg
     store["minutes"] = [[t, merged[t]] for t in sorted(merged)]
 
 
@@ -195,7 +290,11 @@ def _energy_payload(store, bucket, day=None):
         else:
             x1 = time.time()
             x0 = x1 - 86400
-        mins = [[ts, by_minute[ts]] for ts in sorted(by_minute) if x0 <= ts < x1]
+        mins = [
+            [ts, by_minute[ts]]
+            for ts in sorted(by_minute)
+            if x0 <= ts < x1 and 0 <= by_minute[ts] <= MAX_POWER_WATTS
+        ]
         return {
             "daily": [[d, round(store["daily"].get(d, 0), 1)] for d in days],
             "recorded_days": [d for d in days if d in store["daily"]],
@@ -205,8 +304,9 @@ def _energy_payload(store, bucket, day=None):
         }
 
 
-def energy_payload(day=None):
-    return _energy_payload(ENERGY, _min_bucket, day)
+def energy_payload(day=None, index=0):
+    entry = _plug_entry(index)
+    return _energy_payload(entry["store"], entry["min_bucket"], day)
 
 
 def meter_energy_payload(day=None):
@@ -220,7 +320,11 @@ def _hour_label(hour):
 
 def stats_payload(device="plug", view="day", date_str=None, start_str=None, end_str=None):
     sync_all_manual_history()
-    store = METER_ENERGY if device == "meter" else ENERGY
+    if device == "meter":
+        store = METER_ENERGY
+    else:
+        plug_index = parse_plug_index(device)
+        store = _plug_entry(0 if plug_index is None else plug_index)["store"]
     today = dt.date.today()
     with lock:
         daily = {d: wh for d, wh in store["daily"].items() if d <= today.isoformat()}
@@ -350,8 +454,11 @@ def stats_payload(device="plug", view="day", date_str=None, start_str=None, end_
 def usage_summary():
     sync_all_manual_history()
     with lock:
+        plug_usages = [usage(entry["store"]) for entry in PLUG_STORES]
+        first_store = PLUG_STORES[0]["store"] if PLUG_STORES else ENERGY
         return {
-            "today_wh": round(ENERGY["daily"].get(dt.date.today().isoformat(), 0), 1),
-            "usage": usage(),
+            "today_wh": round(first_store["daily"].get(dt.date.today().isoformat(), 0), 1),
+            "usage": plug_usages[0] if plug_usages else usage(ENERGY),
+            "plug_usages": plug_usages,
             "meter_usage": usage(METER_ENERGY),
         }

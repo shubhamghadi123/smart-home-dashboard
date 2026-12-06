@@ -65,7 +65,7 @@
         <div class="overview-grid">
           <section class="panel room-panel" aria-labelledby="roomHeading">
             <div class="panel-head"><h2 id="roomHeading">Room lighting</h2><div class="mini-group" aria-label="All lights"><button data-all="on" type="button" disabled>All on</button><button data-all="off" type="button" disabled>All off</button></div></div>
-            <div class="room-plate"><img src="/assets/rooms.webp" alt="" width="1200" height="480" fetchpriority="high"></div>
+            <div class="room-plate"><img src="/assets/rooms.webp" alt="" width="1200" height="480" fetchpriority="high"><div id="roomHotspots" class="room-hotspots"></div></div>
             <div id="roomList"><p class="empty-inline">Waiting for room states…</p></div>
           </section>
           <section class="power-card" aria-labelledby="powerHeading">
@@ -76,7 +76,7 @@
           </section>
         </div>
         <section class="panel week-panel" aria-labelledby="weekHeading">
-          <div class="panel-head"><h2 id="weekHeading">Energy history</h2><div id="weekDevices" class="segmented" role="group" aria-label="History device"><button data-device="plug" aria-pressed="true">PC Socket</button><button data-device="meter" aria-pressed="false">AC Meter</button></div></div>
+          <div class="panel-head"><h2 id="weekHeading">Energy history</h2><div id="weekDevices" class="segmented" role="group" aria-label="History device"><button data-device="plug:0" aria-pressed="true">PC Socket</button><button data-device="meter" aria-pressed="false">AC Meter</button></div></div>
           <div id="weekContent" class="week-content"><p class="empty-inline">Loading the past seven days…</p></div>
           <div class="panel-foot"><span id="weekPeriod">Past 7 days</span><button class="text-btn" id="weekOpen">View energy details <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></button></div>
         </section>
@@ -86,7 +86,7 @@
         <div id="lightCards" class="light-grid"><p class="empty-inline">Waiting for room states…</p></div>
       </section>
       <section id="p-plug" role="tabpanel" aria-labelledby="tab-plug" hidden>
-        <header class="page-head"><div><h1 id="plugName">PC Socket</h1><p id="plugSubtitle">Power and energy</p></div></header>
+        <header class="page-head"><div><h1 id="plugName">PC Socket</h1><p id="plugSubtitle">Power and energy</p></div><div class="mini-group"><button id="openTimerDialog" type="button" disabled>Set timer</button></div></header>
         <div id="plugDetail"></div>
       </section>
       <section id="p-meter" role="tabpanel" aria-labelledby="tab-meter" hidden>
@@ -99,6 +99,40 @@
     <h2 id="plugConfirmTitle">Turn off PC Socket?</h2>
     <p>Anything connected to this socket will lose power.</p>
     <div class="dialog-actions"><button type="button" id="plugCancel" class="button" autofocus>Cancel</button><button type="button" id="plugConfirmOff" class="button danger">Turn off</button></div>
+  </dialog>
+  <dialog id="plugTimerDialog" aria-labelledby="timerDialogTitle">
+    <h2 id="timerDialogTitle">Socket timer</h2>
+    <form id="plugTimerForm" class="timer-dialog-form">
+      <div class="timer-field">
+        <span class="timer-field-label">Socket</span>
+        <div id="timerSockets" class="segmented" role="group" aria-label="Target socket"></div>
+      </div>
+      <div class="timer-field">
+        <span class="timer-field-label">Action</span>
+        <div id="timerModes" class="segmented" role="group" aria-label="Timer mode">
+          <button type="button" data-timer-mode="on_for" aria-pressed="true">On for</button>
+          <button type="button" data-timer-mode="off_after" aria-pressed="false">Off after</button>
+        </div>
+      </div>
+      <div class="timer-field">
+        <label class="timer-field-label" for="timerMinutes">Duration (minutes)</label>
+        <div class="timer-duration-row">
+          <div class="mini-group" role="group" aria-label="Quick durations">
+            <button type="button" data-timer-preset="10">10m</button>
+            <button type="button" data-timer-preset="15">15m</button>
+            <button type="button" data-timer-preset="30">30m</button>
+            <button type="button" data-timer-preset="60">60m</button>
+          </div>
+          <input id="timerMinutes" type="number" inputmode="numeric" min="1" max="1440" step="1" value="15" required>
+        </div>
+      </div>
+      <p id="timerSummary" class="timer-summary"></p>
+      <div class="dialog-actions">
+        <button type="button" id="timerClear" class="button danger" hidden>Clear timer</button>
+        <button type="button" id="timerCancel" class="button">Cancel</button>
+        <button type="submit" id="timerApply" class="button primary">Start timer</button>
+      </div>
+    </form>
   </dialog>
   <div id="toast" class="toast" role="status" hidden><span id="toastText"></span><button type="button" id="toastClose" aria-label="Dismiss message"><svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg></button></div>
 </body>

@@ -3,6 +3,12 @@
 /config/config.json.*
 /data/
 
+# TinyTuya wizard output (contains device keys and cloud credentials)
+/devices.json
+/snapshot.json
+/tinytuya.json
+/tuya-raw.json
+
 # Settings and energy history from older installations
 /config.json
 /config.json.*

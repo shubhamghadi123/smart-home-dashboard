@@ -2,7 +2,7 @@ import base64
 import datetime as dt
 import unittest
 
-from backend.tuya_history import history_days
+from backend.tuya_history import decode_phase_a, history_days
 
 
 def timestamp(day, hour=0):
@@ -85,3 +85,16 @@ class TuyaHistoryTests(unittest.TestCase):
         retried = list(history_days(cloud, "plug", "test-plug", checkpoint, timestamp(12, 12)))
         self.assertEqual(retried[0][0], {"2026-01-11": 101})
         self.assertEqual(retried[1][0], {})
+
+    def test_decode_phase_a_rejects_corrupted_telemetry_spikes(self):
+        valid_raw = (2300).to_bytes(2, "big") + (1500).to_bytes(3, "big") + (345).to_bytes(3, "big")
+        self.assertEqual(
+            decode_phase_a(base64.b64encode(valid_raw).decode()),
+            {"voltage": 230.0, "current": 1.5, "power": 345},
+        )
+        corrupt_power = (2300).to_bytes(2, "big") + (1500).to_bytes(3, "big") + bytes([0xFF, 0xFF, 0xFF])
+        self.assertEqual(decode_phase_a(base64.b64encode(corrupt_power).decode()), {})
+        corrupt_voltage = (9999).to_bytes(2, "big") + (1500).to_bytes(3, "big") + (345).to_bytes(3, "big")
+        self.assertEqual(decode_phase_a(base64.b64encode(corrupt_voltage).decode()), {})
+        corrupt_current = (2300).to_bytes(2, "big") + (200000).to_bytes(3, "big") + (345).to_bytes(3, "big")
+        self.assertEqual(decode_phase_a(base64.b64encode(corrupt_current).decode()), {})

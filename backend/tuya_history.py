@@ -4,14 +4,24 @@ import base64
 import datetime as dt
 
 
+MAX_METER_VOLTAGE = 500.0
+MAX_METER_CURRENT = 150.0
+MAX_METER_POWER = 25_000
+
+
 def decode_phase_a(b64):
     raw = base64.b64decode(b64)
     if len(raw) < 8:
         return {}
+    voltage = round(int.from_bytes(raw[0:2], "big") / 10, 1)
+    current = round(int.from_bytes(raw[2:5], "big") / 1000, 3)
+    power = int.from_bytes(raw[5:8], "big")
+    if voltage > MAX_METER_VOLTAGE or current > MAX_METER_CURRENT or power > MAX_METER_POWER:
+        return {}
     return {
-        "voltage": round(int.from_bytes(raw[0:2], "big") / 10, 1),
-        "current": round(int.from_bytes(raw[2:5], "big") / 1000, 3),
-        "power": int.from_bytes(raw[5:8], "big"),
+        "voltage": voltage,
+        "current": current,
+        "power": power,
     }
 
 
