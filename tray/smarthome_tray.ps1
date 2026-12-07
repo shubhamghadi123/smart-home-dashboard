@@ -488,10 +488,13 @@ $brightnessTimer.Interval = [TimeSpan]::FromMilliseconds(120)
 function Flush-Brightness {
     $brightnessTimer.Stop()
     if ($script:PendingBrightness.Count -eq 0) { return }
-    $items = @($script:PendingBrightness.GetEnumerator())
+    $items = @()
+    foreach ($k in @($script:PendingBrightness.Keys)) {
+        $items += @{ Id = $k; Value = [int]$script:PendingBrightness[$k] }
+    }
     $script:PendingBrightness.Clear()
     foreach ($entry in $items) {
-        $null = Send-Control -Target "light:$($entry.Key)" -Action @{ dimming = [int]$entry.Value } -Label "Light"
+        $null = Send-Control -Target "light:$($entry.Id)" -Action @{ dimming = $entry.Value } -Label "Light"
     }
     Refresh-Flyout
 }
@@ -577,42 +580,53 @@ function Build-LightRows {
             PctText     = $pctBlock
             Updating    = $false
         }
+        $toggle.Tag = $rowState
+        $slider.Tag = $rowState
 
-        $toggleHandler = ({
-            if ($rowState.Updating) { return }
-            $wantOn = ($rowState.Toggle.IsChecked -eq $true)
-            $null = Send-Control -Target "light:$($rowState.Id)" -Action @{ state = $wantOn } -Label $rowState.NameText.Text
+        $toggleHandler = {
+            param($sender, $e)
+            $row = $sender.Tag
+            if (-not $row -or $row.Updating) { return }
+            $wantOn = ($row.Toggle.IsChecked -eq $true)
+            $null = Send-Control -Target "light:$($row.Id)" -Action @{ state = $wantOn } -Label $row.NameText.Text
             Refresh-Flyout
-        }).GetNewClosure()
+        }
         $toggle.add_Checked($toggleHandler)
         $toggle.add_Unchecked($toggleHandler)
 
-        $slider.add_PreviewMouseLeftButtonDown(({
-            $script:DraggingLightId = $rowState.Id
-        }).GetNewClosure())
-        $slider.add_PreviewMouseLeftButtonUp(({
+        $slider.add_PreviewMouseLeftButtonDown({
+            param($sender, $e)
+            $row = $sender.Tag
+            if ($row) { $script:DraggingLightId = $row.Id }
+        })
+        $slider.add_PreviewMouseLeftButtonUp({
+            param($sender, $e)
+            $row = $sender.Tag
             $script:DraggingLightId = $null
-            if ($script:PendingBrightness.ContainsKey($rowState.Id)) {
+            if ($row -and $script:PendingBrightness.ContainsKey($row.Id)) {
                 Flush-Brightness
             }
-        }).GetNewClosure())
-        $slider.add_LostMouseCapture(({
-            if ($script:DraggingLightId -eq $rowState.Id) {
+        })
+        $slider.add_LostMouseCapture({
+            param($sender, $e)
+            $row = $sender.Tag
+            if ($row -and $script:DraggingLightId -eq $row.Id) {
                 $script:DraggingLightId = $null
-                if ($script:PendingBrightness.ContainsKey($rowState.Id)) {
+                if ($script:PendingBrightness.ContainsKey($row.Id)) {
                     Flush-Brightness
                 }
             }
-        }).GetNewClosure())
-        $slider.add_ValueChanged(({
+        })
+        $slider.add_ValueChanged({
             param($sender, $e)
-            if ($rowState.Updating) { return }
+            $row = $sender.Tag
+            if (-not $row -or $row.Updating) { return }
             $val = [int][Math]::Round($e.NewValue)
-            $rowState.PctText.Text = "$val%"
-            $script:PendingBrightness[$rowState.Id] = $val
+            $row.PctText.Text = "$val%"
+            $script:PendingBrightness[$row.Id] = $val
             $brightnessTimer.Stop()
             $brightnessTimer.Start()
-        }).GetNewClosure())
+        })
 
         [void]$LightsHost.Children.Add($container)
         $script:LightRows += $rowState
@@ -683,24 +697,29 @@ function Build-PlugRows {
             Toggle     = $toggle
             Updating   = $false
         }
+        $toggle.Tag = $rowState
 
-        $toggle.add_Checked(({
-            if ($rowState.Updating) { return }
+        $toggle.add_Checked({
+            param($sender, $e)
+            $row = $sender.Tag
+            if (-not $row -or $row.Updating) { return }
             $ConfirmBar.Visibility = [System.Windows.Visibility]::Collapsed
-            $null = Send-Control -Target "plug:$($rowState.Index)" -Action @{ state = $true } -Label $rowState.NameText.Text
+            $null = Send-Control -Target "plug:$($row.Index)" -Action @{ state = $true } -Label $row.NameText.Text
             Refresh-Flyout
-        }).GetNewClosure())
+        })
 
-        $toggle.add_Unchecked(({
-            if ($rowState.Updating) { return }
+        $toggle.add_Unchecked({
+            param($sender, $e)
+            $row = $sender.Tag
+            if (-not $row -or $row.Updating) { return }
             # Keep switch visually ON until the user confirms turning the socket off.
-            $rowState.Updating = $true
-            $rowState.Toggle.IsChecked = $true
-            $rowState.Updating = $false
-            $script:ConfirmPlugIndex = $rowState.Index
-            $ConfirmText.Text = "Turn off $($rowState.NameText.Text)?"
+            $row.Updating = $true
+            $row.Toggle.IsChecked = $true
+            $row.Updating = $false
+            $script:ConfirmPlugIndex = $row.Index
+            $ConfirmText.Text = "Turn off $($row.NameText.Text)?"
             $ConfirmBar.Visibility = [System.Windows.Visibility]::Visible
-        }).GetNewClosure())
+        })
 
         [void]$PlugsHost.Children.Add($container)
         $script:PlugRows += $rowState
@@ -976,6 +995,12 @@ if ($null -eq $wpfApp) {
     $wpfApp = New-Object System.Windows.Application
 }
 $wpfApp.ShutdownMode = [System.Windows.ShutdownMode]::OnExplicitShutdown
+$wpfApp.add_DispatcherUnhandledException({
+    param($s, $e)
+    $e.Handled = $true
+    $OfflineText.Text = "Tray error: $($e.Exception.Message)"
+    $OfflineBanner.Visibility = [System.Windows.Visibility]::Visible
+})
 
 $exitMenuItem = New-Object System.Windows.Forms.ToolStripMenuItem("Exit")
 $exitMenuItem.add_Click({
