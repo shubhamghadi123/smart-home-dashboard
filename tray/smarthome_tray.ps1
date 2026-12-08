@@ -313,6 +313,70 @@ $xaml = @'
             <Setter Property="BorderBrush" Value="#963b2a"/>
             <Setter Property="Foreground" Value="#ffffff"/>
         </Style>
+
+        <Style x:Key="AcStepBtnStyle" TargetType="Button">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Background" Value="#303a31"/>
+            <Setter Property="Foreground" Value="#eff1e7"/>
+            <Setter Property="BorderBrush" Value="#414c41"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#3d493e"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TonnageBtnStyle" TargetType="Button">
+            <Setter Property="Background" Value="#303a31"/>
+            <Setter Property="Foreground" Value="#b4c1b3"/>
+            <Setter Property="BorderBrush" Value="#414c41"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="0,5"/>
+            <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#3d493e"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Border Background="{StaticResource PaperBrush}" BorderBrush="{StaticResource LineBrush}"
@@ -365,6 +429,50 @@ $xaml = @'
                         <Button x:Name="AllOffBtn" Grid.Column="2" Content="All off" Style="{StaticResource SmallBtnStyle}"/>
                     </Grid>
                     <StackPanel x:Name="LightsHost"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Voltas AC Card -->
+            <Border x:Name="AcCard" Visibility="Collapsed" Background="{StaticResource SheetBrush}" BorderBrush="{StaticResource LineBrush}"
+                    BorderThickness="1" CornerRadius="11" Padding="12,10" Margin="0,0,0,10">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock x:Name="AcNameText" Text="Voltas AC" Foreground="{StaticResource InkBrush}" FontSize="13.5" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="AcStatusText" Text="Waiting..." Foreground="{StaticResource MuteBrush}" FontSize="11.5"/>
+                        </StackPanel>
+                        <CheckBox x:Name="AcPowerToggle" Grid.Column="1" Style="{StaticResource PillSwitchStyle}" VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <StackPanel x:Name="AcControlsHost" Margin="0,6,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="AcTempDownBtn" Grid.Column="0" Content="&#x2212;" Style="{StaticResource AcStepBtnStyle}" VerticalAlignment="Center"/>
+                            <Canvas x:Name="AcDialCanvas" Grid.Column="1" Width="190" Height="108" Background="Transparent" Cursor="Hand" HorizontalAlignment="Center">
+                                <Path x:Name="AcTrackArc" Stroke="#414c41" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Path x:Name="AcActiveArc" Stroke="#a7c6a8" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Ellipse x:Name="AcKnob" Width="18" Height="18" Fill="#222923" Stroke="#a7c6a8" StrokeThickness="2.5"/>
+                                <StackPanel Canvas.Left="35" Canvas.Top="40" Width="120" IsHitTestVisible="False">
+                                    <TextBlock x:Name="AcTempText" Text="24&#x00B0;C" Foreground="{StaticResource InkBrush}" FontSize="23" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="AcRoomText" Text="Room &#x2014;&#x00B0;C" Foreground="{StaticResource MuteBrush}" FontSize="10.5" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                                <TextBlock Text="16&#x00B0;" Canvas.Left="20" Canvas.Top="93" FontSize="9.5" Foreground="{StaticResource MuteBrush}" IsHitTestVisible="False"/>
+                                <TextBlock Text="30&#x00B0;" Canvas.Left="154" Canvas.Top="93" FontSize="9.5" Foreground="{StaticResource MuteBrush}" IsHitTestVisible="False"/>
+                            </Canvas>
+                            <Button x:Name="AcTempUpBtn" Grid.Column="2" Content="+" Style="{StaticResource AcStepBtnStyle}" VerticalAlignment="Center"/>
+                        </Grid>
+
+                        <TextBlock Text="Tonnage" Foreground="{StaticResource MuteBrush}" FontSize="11" Margin="2,4,0,4"/>
+                        <UniformGrid x:Name="AcTonnageGrid" Columns="6" Margin="-2,0,-2,0"/>
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
@@ -423,6 +531,20 @@ $LightsCard      = $window.FindName("LightsCard")
 $AllOnBtn        = $window.FindName("AllOnBtn")
 $AllOffBtn       = $window.FindName("AllOffBtn")
 $LightsHost      = $window.FindName("LightsHost")
+$AcCard          = $window.FindName("AcCard")
+$AcNameText      = $window.FindName("AcNameText")
+$AcStatusText    = $window.FindName("AcStatusText")
+$AcPowerToggle   = $window.FindName("AcPowerToggle")
+$AcControlsHost  = $window.FindName("AcControlsHost")
+$AcTempDownBtn   = $window.FindName("AcTempDownBtn")
+$AcTempUpBtn     = $window.FindName("AcTempUpBtn")
+$AcDialCanvas    = $window.FindName("AcDialCanvas")
+$AcTrackArc      = $window.FindName("AcTrackArc")
+$AcActiveArc     = $window.FindName("AcActiveArc")
+$AcKnob          = $window.FindName("AcKnob")
+$AcTempText      = $window.FindName("AcTempText")
+$AcRoomText      = $window.FindName("AcRoomText")
+$AcTonnageGrid   = $window.FindName("AcTonnageGrid")
 $PlugsCard       = $window.FindName("PlugsCard")
 $PlugsHost       = $window.FindName("PlugsHost")
 $ConfirmBar      = $window.FindName("ConfirmBar")
@@ -434,13 +556,17 @@ $MeterNameText   = $window.FindName("MeterNameText")
 $MeterStatusText = $window.FindName("MeterStatusText")
 $MeterWattsText  = $window.FindName("MeterWattsText")
 
-$pillStyle   = $window.Resources["PillSwitchStyle"]
-$sliderStyle = $window.Resources["BrightnessSliderStyle"]
-$inkBrush    = $window.Resources["InkBrush"]
-$muteBrush   = $window.Resources["MuteBrush"]
-$leafBrush   = $window.Resources["LeafBrush"]
-$lineBrush   = $window.Resources["LineBrush"]
-$sunBrush    = $window.Resources["SunBrush"]
+$pillStyle     = $window.Resources["PillSwitchStyle"]
+$sliderStyle   = $window.Resources["BrightnessSliderStyle"]
+$tonnageStyle  = $window.Resources["TonnageBtnStyle"]
+$inkBrush      = $window.Resources["InkBrush"]
+$muteBrush     = $window.Resources["MuteBrush"]
+$leafBrush     = $window.Resources["LeafBrush"]
+$lineBrush     = $window.Resources["LineBrush"]
+$sunBrush      = $window.Resources["SunBrush"]
+$tonActiveBg   = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.ColorConverter]::ConvertFromString("#354538"))
+$tonIdleBg     = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.ColorConverter]::ConvertFromString("#303a31"))
+$acDimArcBrush = New-Object System.Windows.Media.SolidColorBrush([System.Windows.Media.ColorConverter]::ConvertFromString("#5a675c"))
 
 $script:ActiveBaseUrl      = "http://localhost:9001"
 $script:DeviceSignature    = ""
@@ -450,6 +576,13 @@ $script:DraggingLightId    = $null
 $script:PendingBrightness  = @{}
 $script:ConfirmPlugIndex   = $null
 $script:LastHiddenAt       = [DateTime]::MinValue
+$script:AcUpdating         = $false
+$script:AcOnline           = $false
+$script:AcPower            = $false
+$script:AcTemp             = 24
+$script:DraggingAcTemp     = $false
+$script:PendingAcTemp      = $null
+$script:AcTonnageButtons   = @()
 
 function Format-ShortCountdown {
     param([int]$Secs)
@@ -500,6 +633,115 @@ function Flush-Brightness {
 }
 
 $brightnessTimer.add_Tick({ Flush-Brightness })
+
+function New-ArcGeometry {
+    param(
+        [double]$CenterX,
+        [double]$CenterY,
+        [double]$Radius,
+        [double]$StartDeg,
+        [double]$EndDeg
+    )
+    $startRad = $StartDeg * [Math]::PI / 180.0
+    $endRad = $EndDeg * [Math]::PI / 180.0
+    $p0 = New-Object System.Windows.Point(($CenterX + $Radius * [Math]::Cos($startRad)), ($CenterY + $Radius * [Math]::Sin($startRad)))
+    $p1 = New-Object System.Windows.Point(($CenterX + $Radius * [Math]::Cos($endRad)), ($CenterY + $Radius * [Math]::Sin($endRad)))
+
+    $fig = New-Object System.Windows.Media.PathFigure
+    $fig.StartPoint = $p0
+    $fig.IsClosed = $false
+
+    $seg = New-Object System.Windows.Media.ArcSegment
+    $seg.Point = $p1
+    $seg.Size = New-Object System.Windows.Size($Radius, $Radius)
+    $seg.IsLargeArc = (($EndDeg - $StartDeg) -gt 180.0)
+    $seg.SweepDirection = [System.Windows.Media.SweepDirection]::Clockwise
+    [void]$fig.Segments.Add($seg)
+
+    $geom = New-Object System.Windows.Media.PathGeometry
+    [void]$geom.Figures.Add($fig)
+    return $geom
+}
+
+$AcTrackArc.Data = New-ArcGeometry -CenterX 95 -CenterY 76 -Radius 60 -StartDeg 165 -EndDeg 375
+
+function Update-AcDialVisual {
+    param(
+        [int]$Temp,
+        [bool]$IsOn
+    )
+    $t = [Math]::Max(16, [Math]::Min(30, $Temp))
+    $frac = ($t - 16) / 14.0
+    $angleDeg = 165.0 + 210.0 * $frac
+    $rad = $angleDeg * [Math]::PI / 180.0
+
+    if ($frac -le 0.001) {
+        $AcActiveArc.Visibility = [System.Windows.Visibility]::Collapsed
+    } else {
+        $AcActiveArc.Visibility = [System.Windows.Visibility]::Visible
+        $AcActiveArc.Data = New-ArcGeometry -CenterX 95 -CenterY 76 -Radius 60 -StartDeg 165 -EndDeg $angleDeg
+    }
+
+    [System.Windows.Controls.Canvas]::SetLeft($AcKnob, 95.0 + 60.0 * [Math]::Cos($rad) - 9.0)
+    [System.Windows.Controls.Canvas]::SetTop($AcKnob, 76.0 + 60.0 * [Math]::Sin($rad) - 9.0)
+
+    if ($IsOn) {
+        $AcActiveArc.Stroke = $leafBrush
+        $AcKnob.Stroke = $leafBrush
+        $AcTempText.Foreground = $inkBrush
+    } else {
+        $AcActiveArc.Stroke = $acDimArcBrush
+        $AcKnob.Stroke = $acDimArcBrush
+        $AcTempText.Foreground = $muteBrush
+    }
+    $AcTempText.Text = "$t°C"
+}
+
+function Get-TempFromPoint {
+    param([System.Windows.Point]$Point)
+    $dx = $Point.X - 95.0
+    $dy = $Point.Y - 76.0
+    $deg = [Math]::Atan2($dy, $dx) * (180.0 / [Math]::PI)
+    if ($deg -lt 0) { $deg += 360.0 }
+    if ($deg -lt 90.0) { $deg += 360.0 }
+    $clamped = [Math]::Max(165.0, [Math]::Min(375.0, $deg))
+    return [int][Math]::Round(16 + (($clamped - 165.0) / 210.0) * 14)
+}
+
+$acTempTimer = New-Object System.Windows.Threading.DispatcherTimer
+$acTempTimer.Interval = [TimeSpan]::FromMilliseconds(150)
+
+function Flush-AcTemp {
+    $acTempTimer.Stop()
+    if ($null -eq $script:PendingAcTemp) { return }
+    $val = [int]$script:PendingAcTemp
+    $script:PendingAcTemp = $null
+    $null = Send-Control -Target "ac" -Action @{ temp = $val } -Label "AC"
+    Refresh-Flyout
+}
+
+$acTempTimer.add_Tick({ Flush-AcTemp })
+
+$tonnageClickHandler = {
+    param($sender, $e)
+    if (-not $script:AcOnline) { return }
+    $cap = [string]$sender.Tag
+    if ([string]::IsNullOrWhiteSpace($cap)) { return }
+    $null = Send-Control -Target "ac" -Action @{ capacity = $cap } -Label "AC"
+    Refresh-Flyout
+}
+
+foreach ($cap in @("1.6", "1.3", "1.2", "1.0", "0.7", "Off")) {
+    $btn = New-Object System.Windows.Controls.Button
+    $btn.Style = $tonnageStyle
+    $btn.Content = if ($cap -eq "Off") { "Off" } else { "${cap}T" }
+    $btn.Tag = $cap
+    $btn.add_Click($tonnageClickHandler)
+    [void]$AcTonnageGrid.Children.Add($btn)
+    $script:AcTonnageButtons += $btn
+}
+
+Update-AcDialVisual -Temp 24 -IsOn $false
 
 function Build-LightRows {
     param([array]$Lights)
@@ -745,6 +987,16 @@ function Refresh-Flyout {
             $r.StatusText.Text = "Unavailable"
             $r.Updating = $false
         }
+        $script:AcOnline = $false
+        $script:AcUpdating = $true
+        $AcPowerToggle.IsEnabled = $false
+        $AcStatusText.Text = "Unavailable"
+        $AcStatusText.Foreground = $muteBrush
+        $AcTempDownBtn.IsEnabled = $false
+        $AcTempUpBtn.IsEnabled = $false
+        $AcDialCanvas.IsEnabled = $false
+        foreach ($btn in $script:AcTonnageButtons) { $btn.IsEnabled = $false }
+        $script:AcUpdating = $false
         foreach ($r in $script:PlugRows) {
             $r.Updating = $true
             $r.Toggle.IsEnabled = $false
@@ -811,6 +1063,73 @@ function Refresh-Flyout {
     }
     $AllOnBtn.IsEnabled = $anyLightOnline
     $AllOffBtn.IsEnabled = $anyLightOnline
+
+    if ($null -eq $st.ac) {
+        $AcCard.Visibility = [System.Windows.Visibility]::Collapsed
+        $script:AcOnline = $false
+    } else {
+        $AcCard.Visibility = [System.Windows.Visibility]::Visible
+        $AcNameText.Text = if ($st.ac.name) { [string]$st.ac.name } else { "Voltas AC" }
+        if ($st.ac.configured -ne $true) {
+            $script:AcOnline = $false
+            $script:AcPower = $false
+            $script:AcUpdating = $true
+            $AcPowerToggle.IsEnabled = $false
+            $AcPowerToggle.IsChecked = $false
+            $script:AcUpdating = $false
+            $AcStatusText.Text = "Setup needed"
+            $AcStatusText.Foreground = $muteBrush
+            $AcControlsHost.Visibility = [System.Windows.Visibility]::Collapsed
+        } else {
+            $AcControlsHost.Visibility = [System.Windows.Visibility]::Visible
+            $acOnline = ($st.ac.online -eq $true)
+            $acOn = $acOnline -and ($st.ac.power -eq $true)
+            $script:AcOnline = $acOnline
+            $script:AcPower = $acOn
+
+            $script:AcUpdating = $true
+            $AcPowerToggle.IsEnabled = $acOnline
+            $AcPowerToggle.IsChecked = $acOn
+            $script:AcUpdating = $false
+
+            if (-not $acOnline) {
+                $AcStatusText.Text = "Offline"
+                $AcStatusText.Foreground = $muteBrush
+            } elseif ($acOn) {
+                $parts = @("Online")
+                if ($st.ac.mode) { $parts += [string]$st.ac.mode }
+                if ($st.ac.capacity -and ([string]$st.ac.capacity -ne "Off")) { $parts += "$($st.ac.capacity)T" }
+                $AcStatusText.Text = ($parts -join " · ")
+                $AcStatusText.Foreground = $leafBrush
+            } else {
+                $AcStatusText.Text = "Off"
+                $AcStatusText.Foreground = $muteBrush
+            }
+
+            $AcRoomText.Text = if ($null -ne $st.ac.room_temp) { "Room $($st.ac.room_temp)°C" } else { "Room —°C" }
+
+            if (-not $script:DraggingAcTemp -and $null -eq $script:PendingAcTemp) {
+                $t = if ($null -ne $st.ac.temp) { [int]$st.ac.temp } else { 24 }
+                $script:AcTemp = [Math]::Max(16, [Math]::Min(30, $t))
+                Update-AcDialVisual -Temp $script:AcTemp -IsOn $acOn
+            } else {
+                Update-AcDialVisual -Temp $script:AcTemp -IsOn $acOn
+            }
+
+            $AcDialCanvas.IsEnabled = $acOnline
+            $AcTempDownBtn.IsEnabled = $acOnline -and ($script:AcTemp -gt 16)
+            $AcTempUpBtn.IsEnabled = $acOnline -and ($script:AcTemp -lt 30)
+
+            $curCap = if ($null -ne $st.ac.capacity) { [string]$st.ac.capacity } else { "" }
+            foreach ($btn in $script:AcTonnageButtons) {
+                $btn.IsEnabled = $acOnline
+                $isActive = $acOnline -and ($curCap -eq [string]$btn.Tag)
+                $btn.Background = if ($isActive) { $tonActiveBg } else { $tonIdleBg }
+                $btn.BorderBrush = if ($isActive) { $leafBrush } else { $lineBrush }
+                $btn.Foreground = if ($isActive) { $inkBrush } else { $muteBrush }
+            }
+        }
+    }
 
     $totalWatts = 0.0
     $reportingCount = 0
@@ -945,6 +1264,90 @@ $AllOffBtn.add_Click({
     Refresh-Flyout
 })
 
+$acToggleHandler = {
+    param($sender, $e)
+    if ($script:AcUpdating) { return }
+    $wantOn = ($AcPowerToggle.IsChecked -eq $true)
+    $null = Send-Control -Target "ac" -Action @{ power = $wantOn } -Label "AC"
+    Refresh-Flyout
+}
+$AcPowerToggle.add_Checked($acToggleHandler)
+$AcPowerToggle.add_Unchecked($acToggleHandler)
+
+$AcDialCanvas.add_MouseLeftButtonDown({
+    param($sender, $e)
+    if (-not $script:AcOnline) { return }
+    $script:DraggingAcTemp = $true
+    [void]$AcDialCanvas.CaptureMouse()
+    $t = Get-TempFromPoint -Point $e.GetPosition($AcDialCanvas)
+    $script:AcTemp = $t
+    $script:PendingAcTemp = $t
+    Update-AcDialVisual -Temp $t -IsOn $script:AcPower
+    $AcTempDownBtn.IsEnabled = ($t -gt 16)
+    $AcTempUpBtn.IsEnabled = ($t -lt 30)
+})
+
+$AcDialCanvas.add_MouseMove({
+    param($sender, $e)
+    if (-not $script:DraggingAcTemp) { return }
+    $t = Get-TempFromPoint -Point $e.GetPosition($AcDialCanvas)
+    if ($t -ne $script:AcTemp) {
+        $script:AcTemp = $t
+        $script:PendingAcTemp = $t
+        Update-AcDialVisual -Temp $t -IsOn $script:AcPower
+        $AcTempDownBtn.IsEnabled = ($t -gt 16)
+        $AcTempUpBtn.IsEnabled = ($t -lt 30)
+    }
+})
+
+$AcDialCanvas.add_MouseLeftButtonUp({
+    param($sender, $e)
+    if (-not $script:DraggingAcTemp) { return }
+    $script:DraggingAcTemp = $false
+    $AcDialCanvas.ReleaseMouseCapture()
+    Flush-AcTemp
+})
+
+$AcDialCanvas.add_LostMouseCapture({
+    param($sender, $e)
+    if ($script:DraggingAcTemp) {
+        $script:DraggingAcTemp = $false
+        Flush-AcTemp
+    }
+})
+
+$AcTempDownBtn.add_Click({
+    if (-not $script:AcOnline) { return }
+    $t = [Math]::Max(16, $script:AcTemp - 1)
+    if ($t -eq $script:AcTemp) { return }
+    $script:AcTemp = $t
+    $script:PendingAcTemp = $t
+    Update-AcDialVisual -Temp $t -IsOn $script:AcPower
+    $AcTempDownBtn.IsEnabled = ($t -gt 16)
+    $AcTempUpBtn.IsEnabled = ($t -lt 30)
+    $acTempTimer.Stop()
+    $acTempTimer.Start()
+})
+
+$AcTempUpBtn.add_Click({
+    if (-not $script:AcOnline) { return }
+    $t = [Math]::Min(30, $script:AcTemp + 1)
+    if ($t -eq $script:AcTemp) { return }
+    $script:AcTemp = $t
+    $script:PendingAcTemp = $t
+    Update-AcDialVisual -Temp $t -IsOn $script:AcPower
+    $AcTempDownBtn.IsEnabled = ($t -gt 16)
+    $AcTempUpBtn.IsEnabled = ($t -lt 30)
+    $acTempTimer.Stop()
+    $acTempTimer.Start()
+})
+
+$window.add_SizeChanged({
+    if ($window.IsVisible) {
+        Position-Flyout
+    }
+})
+
 $ConfirmCancelBtn.add_Click({
     $ConfirmBar.Visibility = [System.Windows.Visibility]::Collapsed
     $script:ConfirmPlugIndex = $null
@@ -1006,6 +1409,7 @@ $exitMenuItem = New-Object System.Windows.Forms.ToolStripMenuItem("Exit")
 $exitMenuItem.add_Click({
     $pollTimer.Stop()
     $brightnessTimer.Stop()
+    $acTempTimer.Stop()
     $notifyIcon.Visible = $false
     $wpfApp.Shutdown()
 })
@@ -1027,6 +1431,7 @@ try {
 } finally {
     $pollTimer.Stop()
     $brightnessTimer.Stop()
+    $acTempTimer.Stop()
     $notifyIcon.Visible = $false
     $notifyIcon.Dispose()
     $trayMenu.Dispose()

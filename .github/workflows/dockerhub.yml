@@ -56,8 +56,8 @@ jobs:
           curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 1 \
             --output "$RUNNER_TEMP/dashboard.html" "$dashboard_url/"
           cmp frontend/index.html "$RUNNER_TEMP/dashboard.html"
-          curl -fsS "$dashboard_url/api/state" | jq -e '.lights == [] and (.plug | type == "object")'
-          docker compose exec -T dashboard python -c 'import tinytuya'
+          curl -fsS "$dashboard_url/api/state" | jq -e '.lights == [] and (.plug | type == "object") and (.ac | type == "object")'
+          docker compose exec -T dashboard python -c 'import tinytuya, requests, awsiot'
           docker compose stop
           test -s data/energy.json
           test -s data/meter_energy.json

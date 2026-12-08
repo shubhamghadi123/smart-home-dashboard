@@ -1,6 +1,6 @@
 # Smart Home Dashboard
 
-Control WiZ lights and Tuya smart sockets (PC Socket and Geyser Socket) and monitor electricity use from a browser on your home network.
+Control WiZ lights, a Voltas Intelligence AC, and Tuya smart sockets (PC Socket and Geyser Socket), and monitor electricity use from a browser on your home network.
 
 ## Run with Docker
 
@@ -27,6 +27,32 @@ Compose accepts these optional settings in a `.env` file in the project folder.
 | `SMARTHOME_PORT` | Sets the container side of the port mapping. If your device config uses a custom server port, enter that number here. The default is `8080`. |
 | `TZ` | Set your IANA time zone for daily and hourly energy totals. The default is `Asia/Kolkata`. |
 | `SMARTHOME_USER` | On Linux, set this to the numeric `UID:GID` that can read the config and write to `data/` if it differs from `1000:1000`. |
+
+## Run locally with Python
+
+Create a `.venv` virtual environment and install the merged dependencies (`tinytuya`, `requests`, and `awsiotsdk`) from `backend/requirements.txt`:
+
+```sh
+python -m venv .venv
+```
+
+On Windows:
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+```
+
+On Linux or macOS:
+
+```sh
+.venv/bin/python -m pip install -r backend/requirements.txt
+```
+
+Copy `config/config.example.json` to `config/config.json` and fill in your WiZ lights, Tuya sockets/meter, and optional `ac` (Voltas Intelligence AC) settings. Start the dashboard with `start_server.bat` on Windows (which automatically uses `.venv\Scripts\python.exe` when present) or run:
+
+```sh
+.venv/bin/python server.py
+```
 
 ## Publish to Docker Hub
 
@@ -61,5 +87,5 @@ Double-click `tray/start_tray.vbs` to start the tray icon directly from this fol
 ### Using the tray icon
 
 1. Click the `^` overflow arrow in the bottom-right taskbar and drag the yellow **SmartHome** house icon onto the visible taskbar next to your Wi-Fi/speaker icons.
-2. **Left-click** the icon to open the live SmartHome flyout with pill **On/Off toggles**, **light brightness sliders**, live wattage/status updates every 2 seconds, and an **Open** button for the full app window.
+2. **Left-click** the icon to open the live SmartHome flyout with pill **On/Off toggles**, **light brightness sliders**, **Voltas AC controls** (On/Off, 16–30 °C temperature knob, and tonnage adjustment), live wattage/status updates every 2 seconds, and an **Open** button for the full app window.
 3. **Right-click** the icon to open the full window or exit the tray app.

@@ -45,18 +45,22 @@ The dashboard controls the lights and plug directly over the home network and re
 - The AC Meter reports watts, volts, amps, frequency, power factor, and its cumulative energy counter.
 - The AC Meter keeps Energy use totals, a 24-hour power graph, and consumption charts for a day, month, year, or selected date range.
 
+**Air conditioner (Voltas AC)**
+- Dedicated **AC** tab directly under **Lights** controlling a Voltas Intelligence AC (183INV Vertis AI) via Voltas Cloud HTTP + AWS IoT MQTT.
+- Power toggle, interactive `16–30 °C` setpoint arc & stepper, live room temperature readout, read-only AI Adaptive Cooling status, Mode (`Cool`, `Dry`, `Fan`), Fan speed (`Low`, `Mid`, `High`, `Auto`, `Silent`), Adjustable capacity (`1.6`–`0.7 ton` / `Off`), Functions (`Lamp`, `Saver`, `Sleep`, `Turbo`, `Vertical swing`, `Horizontal swing`), and device-side `On` / `Off` timers.
+
 **Product decisions**
-- Lights schedules remain intentionally omitted; sockets support manual on-device hardware countdown timers (`countdown_1`) so a socket can turn itself off after a chosen number of minutes.
+- Lights schedules remain intentionally omitted; sockets support manual on-device hardware countdown timers (`countdown_1`) and the Voltas AC supports device-side `on_timer`/`off_timer` minutes.
 - The page offers both light and dark mode, with a manual switch. Without a saved choice, it follows the device setting.
 - The Overview shows the viewer’s local date and time down to the second. The clock and chart times use 12-hour time with AM or PM. A plug or light that reports power on reads “Online”. A reachable device with power off reads “Off”, and an unreachable device reads “Offline”.
-- The sidebar opens on Overview and has dedicated Lights, Sockets (PC Socket and Geyser Socket, or single-plug view when only one socket is configured), and AC Meter tabs.
+- The sidebar opens on Overview and has dedicated Lights, AC, Sockets (PC Socket and Geyser Socket, or single-plug view when only one socket is configured), and AC Meter tabs.
 
 **Technical**
 - `frontend/` contains the HTML page, stylesheet, JavaScript modules, and local artwork and font. The Python HTTP server serves them directly.
-- `backend/` contains the HTTP API, device communication, energy calculations, and WiZ discovery utility. Lights use UDP port 38899. The plug and meter use TinyTuya.
+- `backend/` contains the HTTP API, device communication, energy calculations, Voltas AC cloud client, and WiZ discovery utility. Lights use UDP port 38899. The plug and meter use TinyTuya. Voltas AC uses `requests` and `awsiotsdk`.
 - `config/` holds the example and private settings. On a fresh installation, copy `config/config.example.json` to `config/config.json` and enter the device settings.
-- `data/` holds the plug and meter history files, including manually entered daily kWh totals. On upgrade, the server moves existing root-level settings and history to their new locations when the destination file is absent.
-- From the project root, install the device dependency with `python -m pip install -r backend/requirements.txt`. On Windows, double-click `start_server.bat`. From a terminal, run `python server.py` or `python -m backend.server`.
+- `data/` holds the plug and meter history files (including manually entered daily kWh totals) and cached AC state (`ac_state.json`). On upgrade, the server moves existing root-level settings and history to their new locations when the destination file is absent.
+- From the project root, install the dependencies inside `.venv` with `python -m pip install -r backend/requirements.txt`. On Windows, double-click `start_server.bat`. From a terminal, run `python server.py` or `python -m backend.server`.
 
 ## Brand Commitments
 

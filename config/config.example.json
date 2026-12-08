@@ -37,5 +37,27 @@
     "region": "in",
     "api_key": "",
     "api_secret": ""
+  },
+  "ac": {
+    "name": "Voltas AC",
+    "phone": "",
+    "country_code": "91",
+    "password": "",
+    "thing_id": "",
+    "home_id": "",
+    "region": "ap-south-1",
+    "client_id": "",
+    "mode_map": {
+      "Cool": 0,
+      "Dry": 2,
+      "Fan": 3
+    },
+    "fan_map": {
+      "Low": 0,
+      "Mid": 1,
+      "High": 2,
+      "Auto": 3,
+      "Silent": 4
+    }
   }
 }

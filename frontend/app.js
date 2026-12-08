@@ -1,5 +1,6 @@
 import { api, byId, clockTime, escapeHtml, finite, icon, localDate, number } from "./ui.js";
 import { setupCharts, setChartDevices, mountCharts, renderTrend, refreshHistory, loadStats } from "./charts.js";
+import { setupAc, renderAc } from "./ac.js";
 
 const scenes = {
   11: "Warm white",
@@ -17,10 +18,11 @@ const scenes = {
   31: "Pulse",
   32: "Steampunk",
 };
-const sections = ["overview", "lights", "plug", "meter"];
+const sections = ["overview", "lights", "ac", "plug", "meter"];
 const sectionTitles = {
   overview: "Home Overview",
   lights: "Lights",
+  ac: "Voltas AC",
   plug: "PC Socket",
   meter: "AC Meter",
 };
@@ -622,7 +624,9 @@ function renderOverview() {
     byId("powerCoverage"),
     link === "live" ? `${known.length} of ${entries.length} devices reporting` : "Waiting for readings",
   );
-  const all = state ? [...state.lights, ...plugs, state.meter].filter(Boolean) : [];
+  const all = state
+    ? [...state.lights, ...plugs, state.meter, ...(state.ac?.configured ? [state.ac] : [])].filter(Boolean)
+    : [];
   const lit = state?.lights.filter((l) => ready(l) && l.state === true).length ?? 0;
   setText(
     byId("overviewSummary"),
@@ -644,6 +648,8 @@ function render() {
   byId("connectionNotice").hidden = link !== "lost";
   byId("overviewRetry").hidden = link !== "lost";
   renderLights();
+  if (state?.ac?.name) sectionTitles.ac = state.ac.name;
+  renderAc(state?.ac, link, !!pending);
   renderPlugs();
   renderMeter();
   renderOverview();
@@ -796,18 +802,20 @@ function updateClock() {
 mountPlugs(plugsList());
 mountMeter();
 mountPower();
+setupAc(control, message);
 setupCharts(showTab);
 for (const [index, key] of sections.entries()) {
   const tab = byId("tab-" + key);
   tab.addEventListener("click", () => showTab(key));
   tab.addEventListener("keydown", (e) => {
+    const n = sections.length;
     const dest = {
-      ArrowRight: (index + 1) % 4,
-      ArrowDown: (index + 1) % 4,
-      ArrowLeft: (index + 3) % 4,
-      ArrowUp: (index + 3) % 4,
+      ArrowRight: (index + 1) % n,
+      ArrowDown: (index + 1) % n,
+      ArrowLeft: (index + n - 1) % n,
+      ArrowUp: (index + n - 1) % n,
       Home: 0,
-      End: 3,
+      End: n - 1,
     }[e.key];
     if (dest !== undefined) {
       e.preventDefault();

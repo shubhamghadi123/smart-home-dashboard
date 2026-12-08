@@ -20,6 +20,7 @@ FRONTEND_FILES = {
     "index.html": "text/html; charset=utf-8",
     "styles.css": "text/css; charset=utf-8",
     "app.js": "text/javascript; charset=utf-8",
+    "ac.js": "text/javascript; charset=utf-8",
     "theme.js": "text/javascript; charset=utf-8",
     "charts.js": "text/javascript; charset=utf-8",
     "ui.js": "text/javascript; charset=utf-8",

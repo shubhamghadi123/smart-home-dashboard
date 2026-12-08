@@ -7,7 +7,7 @@ import socket
 import threading
 import time
 
-from . import energy
+from . import energy, voltas_cloud
 from .settings import CFG, plug_configs
 from .tuya_history import decode_phase_a, history_days
 
@@ -20,7 +20,7 @@ except ImportError:
 DEFAULT_DPS = {"switch": "1", "countdown": "9", "current": "18", "power": "19", "voltage": "20", "fault": "26"}
 
 lock = threading.Lock()  # guards device state and light command generations
-STATE = {"lights": [], "plugs": [], "meter": {}}
+STATE = {"lights": [], "plugs": [], "meter": {}, "ac": {}}
 LIGHT_GEN = []  # bumped on every command so an in-flight poll can't overwrite newer state
 _last_meter_phase = None
 METER_PHASE_MAX_AGE = 60  # two full local status polls
@@ -284,6 +284,15 @@ def meter_base():
     }
 
 
+def ac_base():
+    c = CFG.get("ac") or {}
+    return {
+        "name": c.get("name", "Voltas AC"),
+        "configured": voltas_cloud.configured(),
+        "online": False,
+    }
+
+
 def apply(target, action):
     plug_index = energy.parse_plug_index(target)
     if plug_index is not None:
@@ -312,6 +321,21 @@ def apply(target, action):
             poll_plug(plug_index)
         else:
             raise ValueError("Choose an on or off state for the socket.")
+    elif target == "ac":
+        if not voltas_cloud.configured():
+            raise RuntimeError("Voltas AC is not set up yet (missing phone/password under ac in config/config.json)")
+        items = [(k, v) for k, v in action.items() if k != "target"]
+        if not items:
+            raise ValueError("Choose an AC control.")
+        name = ac_base()["name"]
+        st = None
+        for control_key, value in items:
+            res = voltas_cloud.ac_request({"control": control_key, "value": value}, device_name=name)
+            st = res.get("state")
+        if isinstance(st, dict):
+            with lock:
+                STATE["ac"] = {**ac_base(), **st}
+            notify_state_change()
     elif target == "lights":
         errors = []
         threads = []
@@ -598,6 +622,23 @@ def poll_meter_cloud_loop():
         time.sleep(15)
 
 
+def poll_ac_loop():
+    if not voltas_cloud.configured():
+        return
+    while True:
+        try:
+            st = voltas_cloud.get_ac_state()
+            next_state = {**ac_base(), **st}
+            with lock:
+                changed = STATE["ac"] != next_state
+                STATE["ac"] = next_state
+            if changed:
+                notify_state_change()
+        except Exception:
+            pass
+        time.sleep(5)
+
+
 def snapshot():
     with lock:
         plugs = list(STATE["plugs"])
@@ -606,6 +647,7 @@ def snapshot():
             "plug": plugs[0] if plugs else {},
             "plugs": plugs,
             "meter": STATE["meter"],
+            "ac": STATE["ac"],
         }
 
 
@@ -615,7 +657,8 @@ def start_polling():
     LIGHT_GEN[:] = [0] * len(CFG["lights"])
     STATE["plugs"] = [plug_base(i) for i in range(len(PLUGS))]
     STATE["meter"] = meter_base()
-    for poll in (poll_lights_loop, poll_meter_loop, poll_meter_cloud_loop):
+    STATE["ac"] = ac_base()
+    for poll in (poll_lights_loop, poll_meter_loop, poll_meter_cloud_loop, poll_ac_loop):
         threading.Thread(target=poll, daemon=True).start()
     for i in range(len(PLUGS)):
         threading.Thread(target=poll_plug_loop, args=(i,), daemon=True).start()

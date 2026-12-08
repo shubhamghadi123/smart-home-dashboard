@@ -18,6 +18,7 @@
     <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3z"/><path d="M8 20v-6m4 6v-9m4 9v-5"/></symbol>
     <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="8" rx="1.4"/><rect x="14" y="3" width="7" height="5" rx="1.4"/><rect x="3" y="15" width="7" height="6" rx="1.4"/><rect x="14" y="12" width="7" height="9" rx="1.4"/></symbol>
     <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M8.5 15.5a6 6 0 1 1 7 0c-.7.6-1 1.3-1 2.5h-5c0-1.2-.3-1.9-1-2.5Z"/><path d="M10 21h4"/></symbol>
+    <symbol id="i-ac" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="9" rx="2.5"/><path d="M7 11h10M7.5 17.5c.8 1 .8 2 0 3M12 17.5c.8 1 .8 2 0 3M16.5 17.5c.8 1 .8 2 0 3"/></symbol>
     <symbol id="i-plug" viewBox="0 0 24 24"><path d="M8 3v5m8-5v5M5 8h14v2a7 7 0 0 1-14 0zM12 17v4"/></symbol>
     <symbol id="i-meter" viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M7.5 10a4.5 4.5 0 0 1 9 0m-4.5 1 2-4M8 16h2m4 0h2"/></symbol>
     <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.8 2 4 14h7l-.8 8L20 10h-7z"/></symbol>
@@ -43,6 +44,7 @@
       <nav class="tabs" role="tablist" aria-label="Dashboard sections" aria-orientation="vertical">
         <button id="tab-overview" role="tab" aria-controls="p-overview" aria-selected="true" tabindex="0"><svg class="icon" aria-hidden="true"><use href="#i-overview"></use></svg><span>Overview</span></button>
         <button id="tab-lights" role="tab" aria-controls="p-lights" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-bulb"></use></svg><span>Lights</span></button>
+        <button id="tab-ac" role="tab" aria-controls="p-ac" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-ac"></use></svg><span>AC</span></button>
         <button id="tab-plug" role="tab" aria-controls="p-plug" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-plug"></use></svg><span>PC Socket</span></button>
         <button id="tab-meter" role="tab" aria-controls="p-meter" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#i-meter"></use></svg><span>AC Meter</span></button>
       </nav>
@@ -84,6 +86,10 @@
       <section id="p-lights" role="tabpanel" aria-labelledby="tab-lights" hidden>
         <header class="page-head"><div><h1>Lights</h1><p id="lightsSummary">Room lighting controls</p></div><div class="mini-group" aria-label="All lights"><button data-all="on" disabled>All on</button><button data-all="off" disabled>All off</button></div></header>
         <div id="lightCards" class="light-grid"><p class="empty-inline">Waiting for room states…</p></div>
+      </section>
+      <section id="p-ac" role="tabpanel" aria-labelledby="tab-ac" hidden>
+        <header class="page-head"><div><h1 id="acName">Voltas AC</h1><p id="acSubtitle">183INV Vertis AI · Climate control</p></div></header>
+        <div id="acDetail" class="ac-grid"></div>
       </section>
       <section id="p-plug" role="tabpanel" aria-labelledby="tab-plug" hidden>
         <header class="page-head"><div><h1 id="plugName">PC Socket</h1><p id="plugSubtitle">Power and energy</p></div><div class="mini-group"><button id="openTimerDialog" type="button" disabled>Set timer</button></div></header>

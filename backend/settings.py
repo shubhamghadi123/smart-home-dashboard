@@ -14,6 +14,7 @@ ENERGY_FILE = DATA_DIR / "energy.json"
 METER_ENERGY_FILE = DATA_DIR / "meter_energy.json"
 PLUG_MANUAL_FILE = DATA_DIR / "plug_manual_history.json"
 METER_MANUAL_FILE = DATA_DIR / "meter_manual_history.json"
+AC_STATE_FILE = DATA_DIR / "ac_state.json"
 
 
 def prepare_layout():
