@@ -452,7 +452,7 @@ dialog p { margin-top: 8px; color: var(--mute); font-size: .92rem; }
 @media(max-width:760px) {
   .shell { display: block; }
   .shell:has(#p-overview:not([hidden])) { display: grid; grid-template: auto minmax(min-content,1fr) / minmax(0,1fr); }
-  .rail { position: relative; height: auto; padding: 11px 16px; flex-direction: row; align-items: center; justify-content: space-between; }
+  .rail { position: relative; height: auto; padding: max(11px, env(safe-area-inset-top)) 16px 11px; flex-direction: row; align-items: center; justify-content: space-between; }
   .brand { padding: 0; font-size: 1.13rem; gap: 8px; }
   .brand-mark { width: 29px; height: 29px; border-radius: 8px; }
   .brand-mark .icon { width: 20px; height: 20px; }

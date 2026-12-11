@@ -18,6 +18,7 @@ class _DashboardServer(ThreadingHTTPServer):
 
 FRONTEND_FILES = {
     "index.html": "text/html; charset=utf-8",
+    "manifest.json": "application/manifest+json; charset=utf-8",
     "styles.css": "text/css; charset=utf-8",
     "app.js": "text/javascript; charset=utf-8",
     "ac.js": "text/javascript; charset=utf-8",
@@ -26,6 +27,9 @@ FRONTEND_FILES = {
     "ui.js": "text/javascript; charset=utf-8",
     "assets/instrument-sans.woff2": "font/woff2",
     "assets/rooms.webp": "image/webp",
+    "assets/apple-touch-icon.png": "image/png",
+    "assets/icon-192.png": "image/png",
+    "assets/icon-512.png": "image/png",
     "assets/FONT-LICENSE.txt": "text/plain; charset=utf-8",
 }
 

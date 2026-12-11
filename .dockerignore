@@ -7,6 +7,8 @@
 !frontend/*.html
 !frontend/*.css
 !frontend/*.js
+!frontend/manifest.json
 !frontend/assets/*.woff2
 !frontend/assets/*.webp
+!frontend/assets/*.png
 !frontend/assets/FONT-LICENSE.txt
