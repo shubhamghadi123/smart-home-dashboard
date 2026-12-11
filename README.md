@@ -70,22 +70,33 @@ docker compose up -d --no-build --pull always
 
 To control SmartHome directly from the bottom-right taskbar (beside Quick Settings) without opening a browser tab:
 
-### Install with autostart (recommended)
+### Install & launch (recommended)
 
-Run the installer from the project folder in PowerShell:
+Double-click **[SmartHome Dashboard.exe](SmartHome%20Dashboard.exe)** in the project root folder.
+
+When opened, it automatically:
+- Copies itself and the tray script to `C:\ProgramData\SmartHome Dashboard`
+- Registers **SmartHome Dashboard** with its icon in Windows startup (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`)
+- Cleans up legacy install folders (`C:\SmartHomeTray` or old `%LOCALAPPDATA%\SmartHome*` directories)
+- Starts the system tray icon immediately
+
+To rebuild `SmartHome Dashboard.exe` after modifying `tray/smarthome_tray.ps1`:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tray\install_tray.ps1 -Launch
+powershell -ExecutionPolicy Bypass -File tray\build_tray.ps1
 ```
-
-This copies the tray helper to `C:\SmartHomeTray`, generates `smarthome.ico`, compiles `SmartHome Dashboard.exe` with the SmartHome name and logo, registers **SmartHome Dashboard** in Windows startup (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), and launches it right away. Pass `-NoAutoStart` to skip adding the startup entry.
-
-### Run without installing
-
-Double-click `tray/start_tray.vbs` to start the tray icon directly from this folder.
 
 ### Using the tray icon
 
 1. Click the `^` overflow arrow in the bottom-right taskbar and drag the yellow **SmartHome** house icon onto the visible taskbar next to your Wi-Fi/speaker icons.
 2. **Left-click** the icon to open the live SmartHome flyout with pill **On/Off toggles**, **light brightness sliders**, **Voltas AC controls** (On/Off, 16–30 °C temperature knob, and tonnage adjustment), live wattage/status updates every 2 seconds, and an **Open** button for the full app window.
 3. **Right-click** the icon to open the full window or exit the tray app.
+4. **Geyser reminders**: When **Geyser Socket** turns ON, the tray app shows a Windows notification right away and repeats every 5 minutes until it is turned OFF (clicking the notification opens the tray flyout).
+
+## Geyser Push Notifications (Phone + Windows)
+
+- **Windows PC**: Handled automatically by the tray app every 15 seconds with no extra setup.
+- **Phone (ntfy or Telegram)**: Runs 24/7 inside the backend (`backend/notifications.py`). Add a `"notifications"` section in `config/config.json` (see `config/config.example.json`):
+  - **ntfy**: Install the free ntfy app on iOS/Android, subscribe to a private topic name, and set `"ntfy_topic": "your-private-topic"`.
+  - **Telegram**: Set `"telegram_bot_token"` and `"telegram_chat_id"`.
+  - **Repeat interval**: Defaults to `"repeat_minutes": 5` while the geyser remains ON (`"geyser_plug": "Geyser Socket"`).

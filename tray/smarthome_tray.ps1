@@ -456,16 +456,16 @@ $xaml = @'
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <Button x:Name="AcTempDownBtn" Grid.Column="0" Content="&#x2212;" Style="{StaticResource AcStepBtnStyle}" VerticalAlignment="Center"/>
-                            <Canvas x:Name="AcDialCanvas" Grid.Column="1" Width="190" Height="108" Background="Transparent" Cursor="Hand" HorizontalAlignment="Center">
-                                <Path x:Name="AcTrackArc" Stroke="#414c41" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                                <Path x:Name="AcActiveArc" Stroke="#a7c6a8" StrokeThickness="7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                                <Ellipse x:Name="AcKnob" Width="18" Height="18" Fill="#222923" Stroke="#a7c6a8" StrokeThickness="2.5"/>
-                                <StackPanel Canvas.Left="35" Canvas.Top="40" Width="120" IsHitTestVisible="False">
+                            <Canvas x:Name="AcDialCanvas" Grid.Column="1" Width="200" Height="124" Background="Transparent" Cursor="Hand" HorizontalAlignment="Center">
+                                <Path x:Name="AcTrackArc" Stroke="#414c41" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Path x:Name="AcActiveArc" Stroke="#a7c6a8" StrokeThickness="10" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Ellipse x:Name="AcKnob" Width="22" Height="22" Fill="#222923" Stroke="#a7c6a8" StrokeThickness="3"/>
+                                <StackPanel Canvas.Left="40" Canvas.Top="44" Width="120" IsHitTestVisible="False">
                                     <TextBlock x:Name="AcTempText" Text="24&#x00B0;C" Foreground="{StaticResource InkBrush}" FontSize="23" FontWeight="Bold" HorizontalAlignment="Center"/>
                                     <TextBlock x:Name="AcRoomText" Text="Room &#x2014;&#x00B0;C" Foreground="{StaticResource MuteBrush}" FontSize="10.5" HorizontalAlignment="Center"/>
                                 </StackPanel>
-                                <TextBlock Text="16&#x00B0;" Canvas.Left="20" Canvas.Top="93" FontSize="9.5" Foreground="{StaticResource MuteBrush}" IsHitTestVisible="False"/>
-                                <TextBlock Text="30&#x00B0;" Canvas.Left="154" Canvas.Top="93" FontSize="9.5" Foreground="{StaticResource MuteBrush}" IsHitTestVisible="False"/>
+                                <TextBlock Text="16&#x00B0;" Canvas.Left="30" Canvas.Top="106" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource MuteBrush}" IsHitTestVisible="False"/>
+                                <TextBlock Text="30&#x00B0;" Canvas.Left="150" Canvas.Top="106" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource MuteBrush}" IsHitTestVisible="False"/>
                             </Canvas>
                             <Button x:Name="AcTempUpBtn" Grid.Column="2" Content="+" Style="{StaticResource AcStepBtnStyle}" VerticalAlignment="Center"/>
                         </Grid>
@@ -583,6 +583,50 @@ $script:AcTemp             = 24
 $script:DraggingAcTemp     = $false
 $script:PendingAcTemp      = $null
 $script:AcTonnageButtons   = @()
+$script:GeyserOnSince      = $null
+$script:GeyserLastAlert    = $null
+$script:GeyserRepeatMinutes = 5
+
+function Show-TrayNotification {
+    param(
+        [string]$Title,
+        [string]$Message
+    )
+    if ($null -ne $notifyIcon) {
+        $notifyIcon.ShowBalloonTip(8000, $Title, $Message, [System.Windows.Forms.ToolTipIcon]::Warning)
+    }
+}
+
+function Update-GeyserAlert {
+    param([object]$State)
+    if ($null -eq $State) { return }
+    $plugs = if ($null -ne $State.plugs) { @($State.plugs) } elseif ($null -ne $State.plug -and $State.plug.name) { @($State.plug) } else { @() }
+    $geyser = $null
+    foreach ($p in $plugs) {
+        if ($p -and ([string]$p.name -like "*geyser*")) {
+            $geyser = $p
+            break
+        }
+    }
+    if ($null -eq $geyser -or $geyser.online -ne $true) { return }
+
+    if ($geyser.on -eq $true) {
+        $now = [DateTime]::UtcNow
+        $watts = if ($null -ne $geyser.power) { " ($([Math]::Round([double]$geyser.power)) W)" } else { "" }
+        if ($null -eq $script:GeyserOnSince) {
+            $script:GeyserOnSince = $now
+            $script:GeyserLastAlert = $now
+            Show-TrayNotification -Title "Geyser is ON" -Message "Your geyser is ON$watts."
+        } elseif (($now - $script:GeyserLastAlert).TotalMinutes -ge $script:GeyserRepeatMinutes) {
+            $script:GeyserLastAlert = $now
+            $mins = [Math]::Max(1, [int][Math]::Round(($now - $script:GeyserOnSince).TotalMinutes))
+            Show-TrayNotification -Title "Geyser is still ON" -Message "Your geyser has been ON for $mins min$watts."
+        }
+    } else {
+        $script:GeyserOnSince = $null
+        $script:GeyserLastAlert = $null
+    }
+}
 
 function Format-ShortCountdown {
     param([int]$Secs)
@@ -663,7 +707,7 @@ function New-ArcGeometry {
     return $geom
 }
 
-$AcTrackArc.Data = New-ArcGeometry -CenterX 95 -CenterY 76 -Radius 60 -StartDeg 165 -EndDeg 375
+$AcTrackArc.Data = New-ArcGeometry -CenterX 100 -CenterY 78 -Radius 62 -StartDeg 165 -EndDeg 375
 
 function Update-AcDialVisual {
     param(
@@ -679,11 +723,11 @@ function Update-AcDialVisual {
         $AcActiveArc.Visibility = [System.Windows.Visibility]::Collapsed
     } else {
         $AcActiveArc.Visibility = [System.Windows.Visibility]::Visible
-        $AcActiveArc.Data = New-ArcGeometry -CenterX 95 -CenterY 76 -Radius 60 -StartDeg 165 -EndDeg $angleDeg
+        $AcActiveArc.Data = New-ArcGeometry -CenterX 100 -CenterY 78 -Radius 62 -StartDeg 165 -EndDeg $angleDeg
     }
 
-    [System.Windows.Controls.Canvas]::SetLeft($AcKnob, 95.0 + 60.0 * [Math]::Cos($rad) - 9.0)
-    [System.Windows.Controls.Canvas]::SetTop($AcKnob, 76.0 + 60.0 * [Math]::Sin($rad) - 9.0)
+    [System.Windows.Controls.Canvas]::SetLeft($AcKnob, 100.0 + 62.0 * [Math]::Cos($rad) - 11.0)
+    [System.Windows.Controls.Canvas]::SetTop($AcKnob, 78.0 + 62.0 * [Math]::Sin($rad) - 11.0)
 
     if ($IsOn) {
         $AcActiveArc.Stroke = $leafBrush
@@ -699,8 +743,8 @@ function Update-AcDialVisual {
 
 function Get-TempFromPoint {
     param([System.Windows.Point]$Point)
-    $dx = $Point.X - 95.0
-    $dy = $Point.Y - 76.0
+    $dx = $Point.X - 100.0
+    $dy = $Point.Y - 78.0
     $deg = [Math]::Atan2($dy, $dx) * (180.0 / [Math]::PI)
     if ($deg -lt 0) { $deg += 360.0 }
     if ($deg -lt 90.0) { $deg += 360.0 }
@@ -1204,6 +1248,7 @@ function Refresh-Flyout {
 
     $TotalWattsText.Text = if ($reportingCount -gt 0) { "$([Math]::Round($totalWatts)) W" } else { "— W" }
     $HeaderSummary.Text = "$reportingCount of $totalPowerDevices reporting · $lightsOnCount $(if ($lightsOnCount -eq 1) { 'light' } else { 'lights' }) on"
+    Update-GeyserAlert -State $st
 }
 
 $pollTimer = New-Object System.Windows.Threading.DispatcherTimer
@@ -1408,6 +1453,7 @@ $wpfApp.add_DispatcherUnhandledException({
 $exitMenuItem = New-Object System.Windows.Forms.ToolStripMenuItem("Exit")
 $exitMenuItem.add_Click({
     $pollTimer.Stop()
+    $geyserWatchTimer.Stop()
     $brightnessTimer.Stop()
     $acTempTimer.Stop()
     $notifyIcon.Visible = $false
@@ -1415,6 +1461,14 @@ $exitMenuItem.add_Click({
 })
 [void]$trayMenu.Items.Add($exitMenuItem)
 $notifyIcon.ContextMenuStrip = $trayMenu
+
+$notifyIcon.add_BalloonTipClicked({
+    if (-not $window.IsVisible) {
+        Show-Flyout
+    } else {
+        $window.Activate() | Out-Null
+    }
+})
 
 $notifyIcon.add_MouseUp({
     if ($_.Button -eq [System.Windows.Forms.MouseButtons]::Left) {
@@ -1426,10 +1480,23 @@ $notifyIcon.add_MouseUp({
     }
 })
 
+$geyserWatchTimer = New-Object System.Windows.Threading.DispatcherTimer
+$geyserWatchTimer.Interval = [TimeSpan]::FromSeconds(15)
+$geyserWatchTimer.add_Tick({
+    if (-not $window.IsVisible) {
+        $info = Get-DashboardTarget
+        if ($null -ne $info.State) {
+            Update-GeyserAlert -State $info.State
+        }
+    }
+})
+$geyserWatchTimer.Start()
+
 try {
     $null = $wpfApp.Run()
 } finally {
     $pollTimer.Stop()
+    $geyserWatchTimer.Stop()
     $brightnessTimer.Stop()
     $acTempTimer.Stop()
     $notifyIcon.Visible = $false

@@ -32,15 +32,6 @@ const FUNCTIONS = [
   ["vertical", "Vertical swing"],
   ["horizontal", "Horizontal swing"],
 ];
-const TIMER_PRESETS = [
-  [0, "Off"],
-  [30, "30m"],
-  [60, "1h"],
-  [120, "2h"],
-  [240, "4h"],
-  [360, "6h"],
-  [480, "8h"],
-];
 
 let onControl = null;
 let onToast = null;
@@ -49,6 +40,7 @@ let draggingGauge = false;
 let lastRenderedAc = null;
 let lastLink = "pending";
 let lastPending = false;
+let acTimerMode = "off_timer";
 
 function acArcPath(t) {
   const pt = (deg, r) => {
@@ -94,12 +86,19 @@ function paintGauge(t) {
   const g = acArcPath(t);
   const prog = byId("acProg");
   const knob = byId("acKnob");
+  const knobHit = byId("acKnobHit");
   const val = byId("acTempVal");
   const svg = byId("acGaugeSvg");
   if (prog) prog.setAttribute("d", g.prog);
+  const cx = g.knob[0].toFixed(1);
+  const cy = g.knob[1].toFixed(1);
   if (knob) {
-    knob.setAttribute("cx", g.knob[0].toFixed(1));
-    knob.setAttribute("cy", g.knob[1].toFixed(1));
+    knob.setAttribute("cx", cx);
+    knob.setAttribute("cy", cy);
+  }
+  if (knobHit) {
+    knobHit.setAttribute("cx", cx);
+    knobHit.setAttribute("cy", cy);
   }
   if (val) val.textContent = String(t);
   if (svg) svg.setAttribute("aria-valuenow", String(t));
@@ -120,12 +119,14 @@ function mountAc() {
         <button id="acPowerSwitch" class="switch" type="button" role="switch" aria-label="Voltas AC power" aria-checked="false" disabled><i></i></button>
       </div>
       <div id="acGaugeWrap" class="ac-gauge off">
-        <svg id="acGaugeSvg" viewBox="0 0 280 174" role="slider" tabindex="0" aria-label="Set temperature" aria-valuemin="16" aria-valuemax="30" aria-valuenow="24">
-          <path id="acTrack" d="${acArcPath(24).track}" fill="none" stroke="var(--line)" stroke-width="11" stroke-linecap="round"/>
-          <path id="acProg" d="" fill="none" stroke="var(--leaf)" stroke-width="11" stroke-linecap="round"/>
-          <circle id="acKnob" cx="0" cy="0" r="7.5" fill="var(--sheet)" stroke="var(--leaf)" stroke-width="3"/>
-          <text x="44" y="170" fill="var(--mute)" font-size="11.5" text-anchor="middle">16°</text>
-          <text x="236" y="170" fill="var(--mute)" font-size="11.5" text-anchor="middle">30°</text>
+        <svg id="acGaugeSvg" viewBox="0 0 280 192" role="slider" tabindex="0" aria-label="Set temperature" aria-valuemin="16" aria-valuemax="30" aria-valuenow="24">
+          <path id="acTrack" d="${acArcPath(24).track}" fill="none" stroke="var(--line)" stroke-width="14" stroke-linecap="round"/>
+          <path id="acProg" d="" fill="none" stroke="var(--leaf)" stroke-width="14" stroke-linecap="round"/>
+          <path id="acHitTrack" d="${acArcPath(24).track}" fill="none" stroke="transparent" stroke-width="46" stroke-linecap="round"/>
+          <circle id="acKnob" cx="0" cy="0" r="13" fill="var(--sheet)" stroke="var(--leaf)" stroke-width="3.5"/>
+          <circle id="acKnobHit" cx="0" cy="0" r="26" fill="transparent"/>
+          <text x="44" y="186" fill="var(--mute)" font-size="12.5" font-weight="600" text-anchor="middle">16°</text>
+          <text x="236" y="186" fill="var(--mute)" font-size="12.5" font-weight="600" text-anchor="middle">30°</text>
         </svg>
         <div class="ac-gauge-read">
           <span class="ac-sub-label">Set temperature</span>
@@ -142,6 +143,7 @@ function mountAc() {
         <div><strong>AI Adaptive Cooling</strong><small>Auto-tunes setpoint · set in the Voltas app</small></div>
         <button id="acAiSwitch" type="button" class="switch" role="switch" aria-label="AI Adaptive Cooling status" aria-checked="false" data-known="true"><i></i></button>
       </div>
+      <div id="acTimerActive" class="ac-timer-active" hidden></div>
       <p id="acNote" class="device-note ac-note" hidden></p>
     </section>
     <section class="panel ac-secondary">
@@ -171,24 +173,6 @@ function mountAc() {
             `<button type="button" class="ac-fn" data-ac-fn="${key}" aria-pressed="false" disabled><b>${label}</b><span>Off</span></button>`,
         ).join("")}</div>
       </div>
-      ${[
-        ["on_timer", "On timer", "acOnTimerMin"],
-        ["off_timer", "Off timer", "acOffTimerMin"],
-      ]
-        .map(
-          ([field, title, inputId]) => `<div class="ac-block">
-          <div class="ac-timer-head"><h3>${title}</h3><span id="acLabel-${field}" class="ac-timer-val">Off</span></div>
-          <div class="segmented ac-seg" role="group" aria-label="${title}">${TIMER_PRESETS.map(
-            ([mins, lbl]) =>
-              `<button type="button" data-ac-timer="${field}" data-minutes="${mins}" aria-pressed="false" disabled>${lbl}</button>`,
-          ).join("")}</div>
-          <form class="ac-timer-manual" data-ac-timer-form="${field}">
-            <input id="${inputId}" type="number" min="1" max="1440" inputmode="numeric" placeholder="Minutes" aria-label="${title} in minutes" disabled>
-            <button type="submit" class="button" disabled>Set</button>
-          </form>
-        </div>`,
-        )
-        .join("")}
     </section>`;
 
   const svg = byId("acGaugeSvg");
@@ -197,7 +181,7 @@ function mountAc() {
   const tempFromEvent = (e) => {
     const r = svg.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * 280;
-    const y = ((e.clientY - r.top) / r.height) * 174;
+    const y = ((e.clientY - r.top) / r.height) * 192;
     let deg = (Math.atan2(y - 126, x - 140) * 180) / Math.PI;
     if (deg < 90) deg += 360;
     deg = Math.max(160, Math.min(380, deg));
@@ -206,7 +190,9 @@ function mountAc() {
 
   svg.addEventListener("pointerdown", (e) => {
     if (!lastRenderedAc?.configured || lastLink !== "live" || lastPending) return;
+    e.preventDefault();
     draggingGauge = true;
+    byId("acGaugeWrap")?.classList.add("dragging");
     svg.setPointerCapture(e.pointerId);
     dragTemp = tempFromEvent(e);
     paintGauge(dragTemp);
@@ -219,11 +205,13 @@ function mountAc() {
   const endDrag = () => {
     if (!draggingGauge) return;
     draggingGauge = false;
+    byId("acGaugeWrap")?.classList.remove("dragging");
     if (dragTemp !== lastRenderedAc?.temp) sendAc({ temp: dragTemp });
   };
   svg.addEventListener("pointerup", endDrag);
   svg.addEventListener("pointercancel", () => {
     draggingGauge = false;
+    byId("acGaugeWrap")?.classList.remove("dragging");
     if (lastRenderedAc) paintGauge(lastRenderedAc.temp);
   });
   svg.addEventListener("keydown", (e) => {
@@ -266,25 +254,76 @@ function mountAc() {
     else if (btn.dataset.acFn && lastRenderedAc) {
       const k = btn.dataset.acFn;
       sendAc({ [k]: !lastRenderedAc[k] });
-    } else if (btn.dataset.acTimer) {
-      sendAc({ [btn.dataset.acTimer]: Number(btn.dataset.minutes) });
+    } else if (btn.dataset.acClearTimer) {
+      sendAc({ [btn.dataset.acClearTimer]: 0 });
     }
   });
 
-  host.addEventListener("submit", (e) => {
-    const form = e.target.closest("[data-ac-timer-form]");
-    if (!form) return;
+  byId("openAcTimerDialog").addEventListener("click", openAcTimerDialog);
+  byId("acTimerModes").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-ac-timer-mode]");
+    if (!btn) return;
+    acTimerMode = btn.dataset.acTimerMode;
+    renderAcTimerDialog();
+  });
+  byId("acTimerForm").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-ac-timer-preset]");
+    if (!btn) return;
+    byId("acTimerMinutes").value = btn.dataset.acTimerPreset;
+    renderAcTimerDialog();
+  });
+  byId("acTimerMinutes").addEventListener("input", renderAcTimerDialog);
+  byId("acTimerCancel").addEventListener("click", () => byId("acTimerDialog").close());
+  byId("acTimerClear").addEventListener("click", () => {
+    byId("acTimerDialog").close();
+    sendAc({ [acTimerMode]: 0 });
+  });
+  byId("acTimerForm").addEventListener("submit", (e) => {
     e.preventDefault();
-    const field = form.dataset.acTimerForm;
-    const input = form.querySelector("input");
-    const mins = parseInt(input.value, 10);
-    if (!Number.isFinite(mins) || mins < 1 || mins > 1440) {
-      if (typeof onToast === "function") onToast("Enter a timer between 1 and 1440 minutes.");
+    if (!lastRenderedAc?.configured || lastLink !== "live" || lastPending) return;
+    const raw = Number(byId("acTimerMinutes").value);
+    if (!Number.isFinite(raw) || raw < 1 || raw > 1440) {
+      renderAcTimerDialog();
       return;
     }
-    input.value = "";
-    sendAc({ [field]: mins });
+    byId("acTimerDialog").close();
+    sendAc({ [acTimerMode]: Math.round(raw) });
   });
+}
+
+function renderAcTimerDialog() {
+  const ac = lastRenderedAc || AC_DEFAULTS;
+  const acName = ac.name || "Voltas AC";
+  for (const btn of byId("acTimerModes").querySelectorAll("[data-ac-timer-mode]")) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.acTimerMode === acTimerMode));
+  }
+  const activeMins = ac[acTimerMode] || 0;
+  const clearBtn = byId("acTimerClear");
+  clearBtn.hidden = activeMins <= 0;
+  clearBtn.disabled = lastPending;
+
+  const raw = Number(byId("acTimerMinutes").value);
+  const valid = Number.isFinite(raw) && raw >= 1 && raw <= 1440;
+  const mins = valid ? Math.round(raw) : 0;
+  const verb = acTimerMode === "on_timer" ? "on" : "off";
+  byId("acTimerSummary").textContent = valid
+    ? `Turns ${acName} ${verb} after ${timerLabel(mins)}.`
+    : "Enter a duration between 1 and 1440 minutes.";
+  byId("acTimerApply").disabled = !valid || lastPending;
+}
+
+function openAcTimerDialog() {
+  if (!lastRenderedAc?.configured || lastLink !== "live" || lastPending) return;
+  if (lastRenderedAc.on_timer > 0 && lastRenderedAc.off_timer === 0) {
+    acTimerMode = "on_timer";
+  } else if (lastRenderedAc.off_timer > 0 && lastRenderedAc.on_timer === 0) {
+    acTimerMode = "off_timer";
+  } else {
+    acTimerMode = lastRenderedAc.power ? "off_timer" : "on_timer";
+  }
+  renderAcTimerDialog();
+  const dialog = byId("acTimerDialog");
+  if (typeof dialog.showModal === "function") dialog.showModal();
 }
 
 function setupAc(sendControlFn, toastFn) {
@@ -399,20 +438,24 @@ function renderAc(rawAc, linkState, isPending) {
     if (span) span.textContent = on ? "On" : "Off";
   }
 
-  for (const field of ["on_timer", "off_timer"]) {
-    const cur = ac[field];
-    const lbl = byId(`acLabel-${field}`);
-    if (lbl) lbl.textContent = available ? timerLabel(cur) : "—";
-    for (const btn of byId("acDetail").querySelectorAll(`[data-ac-timer="${field}"]`)) {
-      btn.disabled = !canControl;
-      btn.setAttribute("aria-pressed", String(available && cur === Number(btn.dataset.minutes)));
-    }
-    const form = byId("acDetail").querySelector(`[data-ac-timer-form="${field}"]`);
-    if (form) {
-      form.querySelector("input").disabled = !canControl;
-      form.querySelector("button").disabled = !canControl;
-    }
+  byId("openAcTimerDialog").disabled = !canControl;
+
+  const activeRows = [];
+  if (available) {
+    if (ac.on_timer > 0) activeRows.push(["on_timer", `Turns on in ${timerLabel(ac.on_timer)}`]);
+    if (ac.off_timer > 0) activeRows.push(["off_timer", `Turns off in ${timerLabel(ac.off_timer)}`]);
   }
+  const timerActiveEl = byId("acTimerActive");
+  if (timerActiveEl) {
+    timerActiveEl.hidden = activeRows.length === 0;
+    timerActiveEl.innerHTML = activeRows
+      .map(
+        ([field, text]) =>
+          `<div class="ac-timer-active-row"><span class="timer-status" data-active="true">${escapeHtml(text)}</span><button type="button" class="text-btn timer-cancel" data-ac-clear-timer="${field}"${canControl ? "" : " disabled"}>Cancel</button></div>`,
+      )
+      .join("");
+  }
+  if (byId("acTimerDialog")?.open) renderAcTimerDialog();
 }
 
 export { setupAc, renderAc };

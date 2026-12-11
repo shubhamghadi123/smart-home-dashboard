@@ -7,7 +7,7 @@ import socket
 import threading
 import time
 
-from . import energy, voltas_cloud
+from . import energy, notifications, voltas_cloud
 from .settings import CFG, plug_configs
 from .tuya_history import decode_phase_a, history_days
 
@@ -639,6 +639,26 @@ def poll_ac_loop():
         time.sleep(5)
 
 
+def poll_notifications_loop():
+    if not notifications.configured():
+        return
+    ncfg = notifications.notification_config()
+    tracker = notifications.GeyserAlertTracker(repeat_seconds=ncfg["repeat_minutes"] * 60)
+    with _events_cond:
+        last_seq = _event_seq
+    while True:
+        try:
+            with lock:
+                plugs = [dict(p) for p in STATE["plugs"]]
+            geyser = notifications.find_geyser_plug(plugs, ncfg["geyser_plug"])
+            event = tracker.evaluate(geyser)
+            if event:
+                notifications.send_notification(event[1], event[2])
+        except Exception:
+            pass
+        last_seq = wait_for_change(last_seq, timeout=5)
+
+
 def snapshot():
     with lock:
         plugs = list(STATE["plugs"])
@@ -658,7 +678,7 @@ def start_polling():
     STATE["plugs"] = [plug_base(i) for i in range(len(PLUGS))]
     STATE["meter"] = meter_base()
     STATE["ac"] = ac_base()
-    for poll in (poll_lights_loop, poll_meter_loop, poll_meter_cloud_loop, poll_ac_loop):
+    for poll in (poll_lights_loop, poll_meter_loop, poll_meter_cloud_loop, poll_ac_loop, poll_notifications_loop):
         threading.Thread(target=poll, daemon=True).start()
     for i in range(len(PLUGS)):
         threading.Thread(target=poll_plug_loop, args=(i,), daemon=True).start()

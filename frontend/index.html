@@ -88,7 +88,7 @@
         <div id="lightCards" class="light-grid"><p class="empty-inline">Waiting for room states…</p></div>
       </section>
       <section id="p-ac" role="tabpanel" aria-labelledby="tab-ac" hidden>
-        <header class="page-head"><div><h1 id="acName">Voltas AC</h1><p id="acSubtitle">183INV Vertis AI · Climate control</p></div></header>
+        <header class="page-head"><div><h1 id="acName">Voltas AC</h1><p id="acSubtitle">183INV Vertis AI · Climate control</p></div><div class="mini-group"><button id="openAcTimerDialog" type="button" disabled>Set timer</button></div></header>
         <div id="acDetail" class="ac-grid"></div>
       </section>
       <section id="p-plug" role="tabpanel" aria-labelledby="tab-plug" hidden>
@@ -137,6 +137,38 @@
         <button type="button" id="timerClear" class="button danger" hidden>Clear timer</button>
         <button type="button" id="timerCancel" class="button">Cancel</button>
         <button type="submit" id="timerApply" class="button primary">Start timer</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="acTimerDialog" aria-labelledby="acTimerDialogTitle">
+    <h2 id="acTimerDialogTitle">AC timer</h2>
+    <form id="acTimerForm" class="timer-dialog-form">
+      <div class="timer-field">
+        <span class="timer-field-label">Action</span>
+        <div id="acTimerModes" class="segmented" role="group" aria-label="AC timer action">
+          <button type="button" data-ac-timer-mode="on_timer" aria-pressed="false">Turn on after</button>
+          <button type="button" data-ac-timer-mode="off_timer" aria-pressed="true">Turn off after</button>
+        </div>
+      </div>
+      <div class="timer-field">
+        <label class="timer-field-label" for="acTimerMinutes">Duration (minutes)</label>
+        <div class="timer-duration-row">
+          <div class="mini-group" role="group" aria-label="Quick durations">
+            <button type="button" data-ac-timer-preset="30">30m</button>
+            <button type="button" data-ac-timer-preset="60">1h</button>
+            <button type="button" data-ac-timer-preset="120">2h</button>
+            <button type="button" data-ac-timer-preset="240">4h</button>
+            <button type="button" data-ac-timer-preset="360">6h</button>
+            <button type="button" data-ac-timer-preset="480">8h</button>
+          </div>
+          <input id="acTimerMinutes" type="number" inputmode="numeric" min="1" max="1440" step="1" value="60" required>
+        </div>
+      </div>
+      <p id="acTimerSummary" class="timer-summary"></p>
+      <div class="dialog-actions">
+        <button type="button" id="acTimerClear" class="button danger" hidden>Clear timer</button>
+        <button type="button" id="acTimerCancel" class="button">Cancel</button>
+        <button type="submit" id="acTimerApply" class="button primary">Start timer</button>
       </div>
     </form>
   </dialog>

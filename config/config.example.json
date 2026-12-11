@@ -59,5 +59,14 @@
       "Auto": 3,
       "Silent": 4
     }
+  },
+  "notifications": {
+    "geyser_plug": "Geyser Socket",
+    "repeat_minutes": 5,
+    "ntfy_url": "https://ntfy.sh",
+    "ntfy_topic": "",
+    "ntfy_token": "",
+    "telegram_bot_token": "",
+    "telegram_chat_id": ""
   }
 }
